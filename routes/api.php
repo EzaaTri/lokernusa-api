@@ -83,6 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/jobs/{job}', [CompanyJobController::class, 'destroy']);
 
         Route::get('/applications', [CompanyApplicationController::class, 'index']);
+        Route::get('/applications/export', [CompanyApplicationController::class, 'exportCsv']);
         Route::patch('/applications/{application}/status', [CompanyApplicationController::class, 'updateStatus']);
     });
 

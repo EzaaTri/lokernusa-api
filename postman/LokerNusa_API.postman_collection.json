@@ -1290,6 +1290,52 @@
           }
         },
         {
+          "name": "Export Company Applicants CSV",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/csv",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/company/applications/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "applications",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "job_vacancy_id",
+                  "value": "{{job_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "interview",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Update Application Status and Notes",
           "request": {
             "auth": {
@@ -1317,7 +1363,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"interview\",\n  \"company_notes\": \"Selamat, berkas Anda lolos seleksi awal. Tim HRD akan menghubungi Anda untuk jadwal wawancara.\"\n}"
+              "raw": "{\n  \"status\": \"interview\",\n  \"interview_scheduled_at\": \"2027-01-20T10:00:00+07:00\",\n  \"interview_type\": \"online\",\n  \"interview_location\": \"https://meet.google.com/abc-defg-hij\",\n  \"company_notes\": \"Selamat, berkas Anda lolos seleksi awal. Silakan bergabung 10 menit sebelum jadwal wawancara.\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/company/applications/{{application_id}}/status",

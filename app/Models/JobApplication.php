@@ -21,6 +21,9 @@ class JobApplication extends Model
         'portfolio_links',
         'status',
         'company_notes',
+        'interview_scheduled_at',
+        'interview_type',
+        'interview_location',
         'reviewed_at',
     ];
 
@@ -32,6 +35,7 @@ class JobApplication extends Model
     {
         return [
             'portfolio_links' => 'array',
+            'interview_scheduled_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];
     }
