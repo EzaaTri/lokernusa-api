@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
 use Illuminate\Http\JsonResponse;
@@ -159,6 +160,14 @@ class JobApplicationController extends Controller
         ]);
 
         $application->load(['jobVacancy.company', 'jobVacancy.category']);
+
+        AppNotification::notifyUser(
+            $application->jobVacancy?->company?->user_id,
+            'new_application',
+            'Pelamar Baru Masuk',
+            "{$user->name} baru saja melamar pada posisi {$job->title}.",
+            "/perusahaan/pelamar?job_vacancy_id={$job->id}"
+        );
 
         return response()->json([
             'message' => 'Lamaran pekerjaan berhasil dikirim.',

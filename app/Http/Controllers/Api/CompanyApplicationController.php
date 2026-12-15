@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mail\InterviewScheduledMail;
+use App\Models\AppNotification;
 use App\Models\Company;
 use App\Models\JobApplication;
 use Carbon\Carbon;
@@ -225,6 +226,38 @@ class CompanyApplicationController extends Controller
             } catch (\Throwable $e) {
                 $emailSent = false;
             }
+        }
+
+        $statusLabels = [
+            'submitted' => 'Dikirim',
+            'reviewed' => 'Ditinjau',
+            'interview' => 'Wawancara',
+            'accepted' => 'Diterima',
+            'rejected' => 'Ditolak',
+        ];
+        $statusText = $statusLabels[$application->status] ?? $application->status;
+        $jobTitle = $application->jobVacancy?->title ?? 'Lowongan';
+        $companyName = $application->jobVacancy?->company?->name ?? 'Perusahaan';
+
+        if ($application->status === 'interview' && $application->interview_scheduled_at) {
+            $when = $application->interview_scheduled_at
+                ->timezone('Asia/Jakarta')
+                ->translatedFormat('d F Y H:i').' WIB';
+            AppNotification::notifyUser(
+                $application->user_id,
+                'interview_scheduled',
+                'Jadwal Wawancara Ditetapkan',
+                "{$companyName} menjadwalkan wawancara untuk posisi {$jobTitle} pada {$when}.",
+                '/lamaran-saya'
+            );
+        } else {
+            AppNotification::notifyUser(
+                $application->user_id,
+                'application_status',
+                'Pembaruan Status Lamaran',
+                "Status lamaran Anda untuk posisi {$jobTitle} di {$companyName} diperbarui menjadi {$statusText}.",
+                '/lamaran-saya'
+            );
         }
 
         $message = 'Status lamaran berhasil diperbarui.';

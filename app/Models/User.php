@@ -86,6 +86,11 @@ class User extends Authenticatable
         return $this->hasMany(SavedJob::class);
     }
 
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class);
+    }
+
     public function getAvatarUrlAttribute(): ?string
     {
         if (! $this->avatar_path) {

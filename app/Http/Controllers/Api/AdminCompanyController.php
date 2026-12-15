@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
 use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -64,6 +65,16 @@ class AdminCompanyController extends Controller
 
         $company->update(['is_verified' => $nextState]);
         $company->refresh()->load('user:id,name,email,is_active')->loadCount('jobVacancies');
+
+        AppNotification::notifyUser(
+            $company->user_id,
+            'company_verification',
+            $nextState ? 'Perusahaan Terverifikasi' : 'Verifikasi Perusahaan Dibatalkan',
+            $nextState
+                ? "Selamat, profil perusahaan {$company->name} telah diverifikasi oleh Admin LokerNusa."
+                : "Status verifikasi perusahaan {$company->name} sementara dibatalkan oleh Admin LokerNusa.",
+            '/perusahaan/dasbor'
+        );
 
         return response()->json([
             'message' => $nextState

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
 use App\Models\JobVacancy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -69,7 +70,22 @@ class AdminJobController extends Controller
         }
 
         $job->update($updateData);
-        $job->refresh()->load(['company:id,name,is_verified', 'category:id,name'])->loadCount('applications');
+        $job->refresh()->load(['company:id,user_id,name,is_verified', 'category:id,name'])->loadCount('applications');
+
+        $statusLabels = [
+            'published' => 'Aktif',
+            'draft' => 'Draf',
+            'closed' => 'Ditutup',
+        ];
+        $statusLabel = $statusLabels[$job->status] ?? $job->status;
+
+        AppNotification::notifyUser(
+            $job->company?->user_id,
+            'job_moderation',
+            'Status Lowongan Dimoderasi Admin',
+            "Admin mengubah status lowongan {$job->title} menjadi {$statusLabel}.",
+            '/perusahaan/dasbor'
+        );
 
         return response()->json([
             'message' => 'Status lowongan berhasil diperbarui.',
