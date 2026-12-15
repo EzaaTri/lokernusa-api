@@ -1,42 +1,43 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kode Verifikasi OTP LokerNusa</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
+@extends('emails.layouts.base', [
+  'accentColor' => '#533afd',
+  'badgeBg' => '#eef0ff',
+  'badgeText' => '#4434d4',
+  'badgeLabel' => 'Verifikasi Akun',
+])
+
+@section('title', 'Kode Verifikasi OTP LokerNusa')
+
+@section('content')
+  <h1 style="margin:0 0 10px;font-size:22px;font-weight:700;letter-spacing:-0.4px;color:#0d253d;">
+    Verifikasi Alamat Email Anda
+  </h1>
+
+  <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#273951;">
+    Halo <strong>{{ $userName }}</strong>, terima kasih telah mendaftar di LokerNusa. Masukkan kode OTP 6 digit di bawah ini untuk mengaktifkan akun Anda.
+  </p>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;">
-          <tr>
-            <td>
-              <p style="margin:0;font-size:20px;font-weight:700;color:#0f172a;">
-                Loker<span style="color:#2563eb;">Nusa</span>
-              </p>
-              <h1 style="margin:20px 0 8px;font-size:20px;font-weight:700;color:#0f172a;">
-                Verifikasi Alamat Email Anda
-              </h1>
-              <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#475569;">
-                Halo {{ $userName }}, gunakan kode OTP 6 digit di bawah ini untuk menyelesaikan pendaftaran akun LokerNusa Anda.
-              </p>
-              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px;text-align:center;margin:0 0 20px;">
-                <span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#1d4ed8;">
-                  {{ $otpCode }}
-                </span>
-              </div>
-              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#475569;">
-                Kode ini berlaku selama <strong>{{ $expiryMinutes }} menit</strong> dan hanya dapat dicoba maksimal 5 kali.
-              </p>
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b;">
-                Jangan bagikan kode OTP ini kepada siapa pun. Jika Anda tidak merasa mendaftar di LokerNusa, abaikan email ini.
-              </p>
-            </td>
-          </tr>
-        </table>
+      <td align="center" style="background-color:#eef0ff;border:1px solid #d5d8ff;border-radius:10px;padding:22px 16px;">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#4434d4;">
+          Kode OTP Anda
+        </p>
+        <p style="margin:0;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:10px;color:#0d253d;">
+          {{ $otpCode }}
+        </p>
       </td>
     </tr>
   </table>
-</body>
-</html>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f9fc;border:1px solid #e3e8ee;border-radius:8px;margin:0 0 20px;">
+    <tr>
+      <td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#273951;">
+        Kode ini berlaku selama <strong>{{ $expiryMinutes }} menit</strong> dan hanya dapat dicoba maksimal <strong>5 kali</strong>.
+      </td>
+    </tr>
+  </table>
+
+  <p style="margin:0;font-size:12px;line-height:1.6;color:#64748d;">
+    Demi keamanan akun, jangan bagikan kode OTP ini kepada siapa pun. Jika Anda tidak merasa mendaftar di LokerNusa, abaikan email ini.
+  </p>
+@endsection

@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AccountDeletedMail;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class AdminUserController extends Controller
@@ -119,10 +122,26 @@ class AdminUserController extends Controller
             return $blockResponse;
         }
 
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'reason.max' => 'Alasan penghapusan maksimal 500 karakter.',
+        ]);
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+        $reason = $reason !== '' ? $reason : null;
+
+        $recipientName = $user->name;
+        $recipientEmail = $user->email;
+        $recipientRole = $user->role;
+
         $user->load(['company', 'jobApplications']);
 
         if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
             Storage::disk('public')->delete($user->avatar_path);
+        }
+        if ($user->default_cv_path && Storage::disk('local')->exists($user->default_cv_path)) {
+            Storage::disk('local')->delete($user->default_cv_path);
         }
         if ($user->company?->logo_path && Storage::disk('public')->exists($user->company->logo_path)) {
             Storage::disk('public')->delete($user->company->logo_path);
@@ -136,8 +155,29 @@ class AdminUserController extends Controller
         $user->tokens()->delete();
         $user->delete();
 
+        $emailSent = false;
+        try {
+            $deletedAt = now()->timezone(config('app.timezone', 'Asia/Jakarta'))->format('d M Y, H:i').' WIB';
+            Mail::to($recipientEmail)->send(new AccountDeletedMail(
+                userName: $recipientName,
+                userEmail: $recipientEmail,
+                role: $recipientRole,
+                deletedAt: $deletedAt,
+                deletionReason: $reason,
+            ));
+            $emailSent = true;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email pemberitahuan penghapusan akun.', [
+                'email' => $recipientEmail,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return response()->json([
-            'message' => 'Akun pengguna berhasil dihapus.',
+            'message' => $emailSent
+                ? 'Akun pengguna berhasil dihapus dan email pemberitahuan telah dikirim.'
+                : 'Akun pengguna berhasil dihapus, namun email pemberitahuan gagal dikirim.',
+            'email_sent' => $emailSent,
         ]);
     }
 
