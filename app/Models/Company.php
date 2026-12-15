@@ -22,17 +22,28 @@ class Company extends Model
         'website',
         'description',
         'logo_path',
+        'verification_document_type',
+        'verification_document_number',
+        'verification_document_path',
+        'verification_document_original_name',
+        'verification_submitted_at',
         'is_verified',
+    ];
+
+    protected $hidden = [
+        'verification_document_path',
     ];
 
     protected $appends = [
         'logo_url',
+        'has_verification_document',
     ];
 
     protected function casts(): array
     {
         return [
             'is_verified' => 'boolean',
+            'verification_submitted_at' => 'datetime',
         ];
     }
 
@@ -53,5 +64,10 @@ class Company extends Model
         }
 
         return Storage::disk('public')->url($this->logo_path);
+    }
+
+    public function getHasVerificationDocumentAttribute(): bool
+    {
+        return ! empty($this->verification_document_path);
     }
 }

@@ -15,7 +15,24 @@ class CompanyJobController extends Controller
 {
     public function dashboard(Request $request): JsonResponse
     {
+        $user = $request->user();
         $company = $this->resolveCompany($request);
+
+        if (! $company) {
+            return response()->json([
+                'company' => null,
+                'profile_status' => $user->profile_status,
+                'stats' => [
+                    'total_jobs' => 0,
+                    'published_jobs' => 0,
+                    'draft_jobs' => 0,
+                    'closed_jobs' => 0,
+                    'total_applications' => 0,
+                    'pending_applications' => 0,
+                ],
+                'recent_jobs' => [],
+            ]);
+        }
 
         $baseQuery = $company->jobVacancies();
         $jobIds = (clone $baseQuery)->pluck('id');
@@ -42,6 +59,7 @@ class CompanyJobController extends Controller
 
         return response()->json([
             'company' => $company,
+            'profile_status' => $user->profile_status,
             'stats' => [
                 'total_jobs' => $totalJobs,
                 'published_jobs' => $publishedJobs,
@@ -57,6 +75,20 @@ class CompanyJobController extends Controller
     public function index(Request $request): JsonResponse
     {
         $company = $this->resolveCompany($request);
+
+        if (! $company) {
+            $perPage = max(1, min((int) $request->query('per_page', 10), 50));
+
+            return response()->json([
+                'data' => [],
+                'meta' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => $perPage,
+                    'total' => 0,
+                ],
+            ]);
+        }
 
         $query = $company->jobVacancies()
             ->with('category')
@@ -95,6 +127,10 @@ class CompanyJobController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($blockResponse = $this->ensureCompanyCanPost($request)) {
+            return $blockResponse;
+        }
+
         $company = $this->resolveCompany($request);
         $validated = $this->validateJobPayload($request);
 
@@ -129,7 +165,7 @@ class CompanyJobController extends Controller
     {
         $company = $this->resolveCompany($request);
 
-        if ($job->company_id !== $company->id) {
+        if (! $company || $job->company_id !== $company->id) {
             return response()->json([
                 'message' => 'Anda tidak memiliki izin mengakses lowongan ini.',
             ], 403);
@@ -144,9 +180,13 @@ class CompanyJobController extends Controller
 
     public function update(Request $request, JobVacancy $job): JsonResponse
     {
+        if ($blockResponse = $this->ensureCompanyCanPost($request)) {
+            return $blockResponse;
+        }
+
         $company = $this->resolveCompany($request);
 
-        if ($job->company_id !== $company->id) {
+        if (! $company || $job->company_id !== $company->id) {
             return response()->json([
                 'message' => 'Anda tidak memiliki izin mengubah lowongan ini.',
             ], 403);
@@ -193,7 +233,7 @@ class CompanyJobController extends Controller
     {
         $company = $this->resolveCompany($request);
 
-        if ($job->company_id !== $company->id) {
+        if (! $company || $job->company_id !== $company->id) {
             return response()->json([
                 'message' => 'Anda tidak memiliki izin menghapus lowongan ini.',
             ], 403);
@@ -249,28 +289,32 @@ class CompanyJobController extends Controller
         ]);
     }
 
-    private function resolveCompany(Request $request): Company
+    private function ensureCompanyCanPost(Request $request): ?JsonResponse
     {
         $user = $request->user();
-        $company = $user->company;
+        $profileStatus = $user->profile_status;
 
-        if ($company) {
-            return $company;
+        if (! ($profileStatus['is_complete'] ?? false)) {
+            return response()->json([
+                'message' => 'Lengkapi profil dan dokumen legalitas perusahaan terlebih dahulu sebelum memasang lowongan.',
+                'requires_profile_completion' => true,
+                'missing_fields' => $profileStatus['missing_fields'] ?? [],
+            ], 403);
         }
 
-        $baseSlug = Str::slug($user->name) ?: 'perusahaan';
-        $slug = $baseSlug;
-        $counter = 2;
-        while (Company::where('slug', $slug)->exists()) {
-            $slug = $baseSlug.'-'.$counter;
-            $counter++;
+        if (! ($profileStatus['is_verified'] ?? false)) {
+            return response()->json([
+                'message' => 'Profil dan dokumen legalitas perusahaan Anda sedang menunggu verifikasi Admin. Anda dapat memasang lowongan setelah akun perusahaan terverifikasi.',
+                'requires_company_verification' => true,
+            ], 403);
         }
 
-        return $user->company()->create([
-            'name' => $user->name,
-            'slug' => $slug,
-            'location' => $user->city,
-        ]);
+        return null;
+    }
+
+    private function resolveCompany(Request $request): ?Company
+    {
+        return $request->user()->company;
     }
 
     private function generateUniqueSlug(string $title, ?string $ignoreId = null): string

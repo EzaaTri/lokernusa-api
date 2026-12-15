@@ -131,7 +131,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Budi Santoso\",\n  \"email\": \"budi@example.com\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"pelamar\",\n  \"phone\": \"081234567890\",\n  \"city\": \"Bandung\"\n}"
+              "raw": "{\n  \"name\": \"Budi Santoso\",\n  \"email\": \"budi@example.com\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"pelamar\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/auth/register",
@@ -179,7 +179,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"HRD Solusi Karya\",\n  \"email\": \"hrd@solusikarya.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"perusahaan\",\n  \"company_name\": \"PT Solusi Karya Digital\",\n  \"phone\": \"0215551234\",\n  \"city\": \"Jakarta\"\n}"
+              "raw": "{\n  \"name\": \"HRD Solusi Karya\",\n  \"email\": \"hrd@solusikarya.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"perusahaan\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/auth/register",
@@ -1844,6 +1844,41 @@
               "path": [
                 "admin",
                 "companies"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download Company Verification Document (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "*/*",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/companies/{{company_id}}/verification-document",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "companies",
+                "{{company_id}}",
+                "verification-document"
               ]
             }
           }

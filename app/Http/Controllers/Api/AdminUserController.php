@@ -146,6 +146,9 @@ class AdminUserController extends Controller
         if ($user->company?->logo_path && Storage::disk('public')->exists($user->company->logo_path)) {
             Storage::disk('public')->delete($user->company->logo_path);
         }
+        if ($user->company?->verification_document_path && Storage::disk('local')->exists($user->company->verification_document_path)) {
+            Storage::disk('local')->delete($user->company->verification_document_path);
+        }
         foreach ($user->jobApplications as $application) {
             if ($application->cv_path && Storage::disk('local')->exists($application->cv_path)) {
                 Storage::disk('local')->delete($application->cv_path);

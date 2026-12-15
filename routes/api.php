@@ -63,6 +63,7 @@ Route::prefix('auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile', [ProfileController::class, 'update']);
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+    Route::get('/profile/verification-document', [ProfileController::class, 'downloadVerificationDocument'])->middleware('role:perusahaan');
 
     Route::prefix('notifications')->group(function () {
         Route::get('/', [NotificationController::class, 'index']);
@@ -107,6 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
 
         Route::get('/companies', [AdminCompanyController::class, 'index']);
+        Route::get('/companies/{company}/verification-document', [AdminCompanyController::class, 'downloadVerificationDocument']);
         Route::patch('/companies/{company}/verify', [AdminCompanyController::class, 'toggleVerify']);
 
         Route::get('/jobs', [AdminJobController::class, 'index']);

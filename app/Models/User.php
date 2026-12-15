@@ -55,6 +55,7 @@ class User extends Authenticatable
     protected $appends = [
         'avatar_url',
         'has_default_cv',
+        'profile_status',
     ];
 
     /**
@@ -103,5 +104,76 @@ class User extends Authenticatable
     public function getHasDefaultCvAttribute(): bool
     {
         return ! empty($this->default_cv_path);
+    }
+
+    public function getProfileStatusAttribute(): array
+    {
+        if ($this->role === 'pelamar') {
+            $missing = [];
+            if (trim((string) $this->phone) === '') {
+                $missing[] = 'Nomor telepon';
+            }
+            if (trim((string) $this->city) === '') {
+                $missing[] = 'Domisili';
+            }
+            if (trim((string) $this->bio) === '') {
+                $missing[] = 'Bio singkat';
+            }
+
+            return [
+                'is_complete' => empty($missing),
+                'missing_fields' => $missing,
+                'can_apply_jobs' => empty($missing),
+            ];
+        }
+
+        if ($this->role === 'perusahaan') {
+            $company = $this->relationLoaded('company') ? $this->getRelation('company') : $this->company()->first();
+            $isVerified = (bool) ($company?->is_verified ?? false);
+
+            $missing = [];
+            if (trim((string) $this->phone) === '') {
+                $missing[] = 'Nomor telepon penanggung jawab';
+            }
+            if (! $company || trim((string) $company->name) === '') {
+                $missing[] = 'Nama perusahaan';
+            }
+            if (! $company || trim((string) $company->industry) === '') {
+                $missing[] = 'Bidang industri perusahaan';
+            }
+            if (! $company || trim((string) $company->location) === '') {
+                $missing[] = 'Lokasi kantor perusahaan';
+            }
+            if (! $company || trim((string) $company->description) === '') {
+                $missing[] = 'Deskripsi perusahaan';
+            }
+
+            if (! $isVerified) {
+                if (! $company || trim((string) $company->verification_document_type) === '') {
+                    $missing[] = 'Jenis dokumen legalitas';
+                }
+                if (! $company || trim((string) $company->verification_document_number) === '') {
+                    $missing[] = 'Nomor dokumen legalitas';
+                }
+                if (! $company || ! $company->has_verification_document) {
+                    $missing[] = 'File dokumen legalitas perusahaan';
+                }
+            }
+
+            $isComplete = empty($missing);
+
+            return [
+                'is_complete' => $isComplete,
+                'missing_fields' => $missing,
+                'is_verified' => $isVerified,
+                'has_verification_document' => (bool) ($company?->has_verification_document ?? false),
+                'can_post_jobs' => $isComplete && $isVerified,
+            ];
+        }
+
+        return [
+            'is_complete' => true,
+            'missing_fields' => [],
+        ];
     }
 }

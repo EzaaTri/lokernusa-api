@@ -8,6 +8,8 @@ use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 class AdminCompanyController extends Controller
 {
@@ -82,5 +84,22 @@ class AdminCompanyController extends Controller
                 : 'Verifikasi perusahaan berhasil dibatalkan.',
             'company' => $company,
         ]);
+    }
+
+    public function downloadVerificationDocument(Company $company): Response
+    {
+        if (! $company->verification_document_path || ! Storage::disk('local')->exists($company->verification_document_path)) {
+            return response()->json([
+                'message' => 'Perusahaan ini belum mengunggah dokumen verifikasi.',
+            ], 404);
+        }
+
+        $mimeType = Storage::disk('local')->mimeType($company->verification_document_path) ?: 'application/octet-stream';
+
+        return Storage::disk('local')->response(
+            $company->verification_document_path,
+            $company->verification_document_original_name ?: 'dokumen-verifikasi',
+            ['Content-Type' => $mimeType]
+        );
     }
 }

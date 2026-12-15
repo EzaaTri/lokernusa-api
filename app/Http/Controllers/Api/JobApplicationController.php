@@ -29,6 +29,14 @@ class JobApplicationController extends Controller
         }
 
         $user = $request->user();
+        $profileStatus = $user->profile_status;
+        if (! ($profileStatus['is_complete'] ?? true)) {
+            return response()->json([
+                'message' => 'Lengkapi data profil Anda terlebih dahulu sebelum melamar pekerjaan.',
+                'requires_profile_completion' => true,
+                'missing_fields' => $profileStatus['missing_fields'] ?? [],
+            ], 422);
+        }
 
         $alreadyApplied = JobApplication::query()
             ->where('job_vacancy_id', $job->id)

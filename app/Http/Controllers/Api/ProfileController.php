@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
 use App\Models\Company;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class ProfileController extends Controller
@@ -40,6 +43,14 @@ class ProfileController extends Controller
             $rules['company_description'] = ['nullable', 'string', 'max:2000'];
             $rules['company_logo'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
             $rules['remove_company_logo'] = ['nullable'];
+            $rules['verification_document_type'] = [
+                'nullable',
+                'string',
+                Rule::in(['nib', 'siup', 'akta_pendirian', 'surat_domisili', 'npwp_perusahaan', 'lainnya']),
+            ];
+            $rules['verification_document_number'] = ['nullable', 'string', 'max:120'];
+            $rules['verification_document'] = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'];
+            $rules['remove_verification_document'] = ['nullable'];
         }
 
         $validated = $request->validate($rules, [
@@ -55,13 +66,27 @@ class ProfileController extends Controller
             'company_logo.image' => 'File logo perusahaan harus berupa gambar.',
             'company_logo.mimes' => 'Format logo perusahaan harus JPG, JPEG, PNG, atau WEBP.',
             'company_logo.max' => 'Ukuran logo perusahaan maksimal 2 MB.',
+            'verification_document_type.in' => 'Jenis dokumen verifikasi tidak valid.',
+            'verification_document.file' => 'Dokumen verifikasi harus berupa file yang valid.',
+            'verification_document.mimes' => 'Dokumen verifikasi harus berformat PDF, JPG, PNG, atau WEBP.',
+            'verification_document.max' => 'Ukuran dokumen verifikasi maksimal 5 MB.',
         ]);
 
         $removeAvatar = filter_var($request->input('remove_avatar', false), FILTER_VALIDATE_BOOLEAN);
         $removeDefaultCv = filter_var($request->input('remove_default_cv', false), FILTER_VALIDATE_BOOLEAN);
         $removeCompanyLogo = filter_var($request->input('remove_company_logo', false), FILTER_VALIDATE_BOOLEAN);
+        $removeVerificationDocument = filter_var($request->input('remove_verification_document', false), FILTER_VALIDATE_BOOLEAN);
+        $hadVerificationDocumentBefore = (bool) ($user->company?->has_verification_document ?? false);
 
-        DB::transaction(function () use ($request, $user, $validated, $removeAvatar, $removeDefaultCv, $removeCompanyLogo) {
+        DB::transaction(function () use (
+            $request,
+            $user,
+            $validated,
+            $removeAvatar,
+            $removeDefaultCv,
+            $removeCompanyLogo,
+            $removeVerificationDocument
+        ) {
             $avatarPath = $user->avatar_path;
 
             if ($request->hasFile('avatar')) {
@@ -129,6 +154,35 @@ class ProfileController extends Controller
                     $logoPath = null;
                 }
 
+                $docPath = $company?->verification_document_path;
+                $docOriginalName = $company?->verification_document_original_name;
+                $docSubmittedAt = $company?->verification_submitted_at;
+
+                if ($request->hasFile('verification_document')) {
+                    $docFile = $request->file('verification_document');
+                    $newDocPath = $docFile->store('company-documents', 'local');
+                    if ($docPath && Storage::disk('local')->exists($docPath)) {
+                        Storage::disk('local')->delete($docPath);
+                    }
+                    $docPath = $newDocPath;
+                    $docOriginalName = $docFile->getClientOriginalName();
+                    $docSubmittedAt = now();
+                } elseif ($removeVerificationDocument) {
+                    if ($docPath && Storage::disk('local')->exists($docPath)) {
+                        Storage::disk('local')->delete($docPath);
+                    }
+                    $docPath = null;
+                    $docOriginalName = null;
+                    $docSubmittedAt = null;
+                }
+
+                $docType = array_key_exists('verification_document_type', $validated)
+                    ? ($validated['verification_document_type'] ?: null)
+                    : $company?->verification_document_type;
+                $docNumber = array_key_exists('verification_document_number', $validated)
+                    ? (trim((string) $validated['verification_document_number']) ?: null)
+                    : $company?->verification_document_number;
+
                 if ($company) {
                     $updateData = [
                         'name' => $companyName,
@@ -145,6 +199,11 @@ class ProfileController extends Controller
                             ? $validated['company_description']
                             : $company->description,
                         'logo_path' => $logoPath,
+                        'verification_document_type' => $docType,
+                        'verification_document_number' => $docNumber,
+                        'verification_document_path' => $docPath,
+                        'verification_document_original_name' => $docOriginalName,
+                        'verification_submitted_at' => $docSubmittedAt,
                     ];
 
                     if ($companyName !== $company->name) {
@@ -152,7 +211,7 @@ class ProfileController extends Controller
                     }
 
                     $company->update($updateData);
-                } else {
+                } elseif ($companyName !== '') {
                     $user->company()->create([
                         'name' => $companyName,
                         'slug' => $this->generateUniqueCompanySlug($companyName),
@@ -161,6 +220,11 @@ class ProfileController extends Controller
                         'website' => $validated['company_website'] ?? null,
                         'description' => $validated['company_description'] ?? null,
                         'logo_path' => $logoPath,
+                        'verification_document_type' => $docType,
+                        'verification_document_number' => $docNumber,
+                        'verification_document_path' => $docPath,
+                        'verification_document_original_name' => $docOriginalName,
+                        'verification_submitted_at' => $docSubmittedAt,
                     ]);
                 }
             }
@@ -168,10 +232,51 @@ class ProfileController extends Controller
 
         $user->refresh()->load('company');
 
+        if (
+            $user->role === 'perusahaan' &&
+            ! $hadVerificationDocumentBefore &&
+            $user->company?->has_verification_document &&
+            ! $user->company?->is_verified
+        ) {
+            $admins = User::query()
+                ->whereIn('role', ['admin', 'super_admin'])
+                ->where('is_active', true)
+                ->get(['id']);
+
+            foreach ($admins as $admin) {
+                AppNotification::notifyUser(
+                    $admin->id,
+                    'company_verification_requested',
+                    'Dokumen Verifikasi Perusahaan Masuk',
+                    "{$user->company->name} telah mengunggah dokumen legalitas dan menunggu verifikasi Admin.",
+                    '/admin/dasbor?tab=companies'
+                );
+            }
+        }
+
         return response()->json([
             'message' => 'Profil berhasil diperbarui.',
             'user' => $user,
         ]);
+    }
+
+    public function downloadVerificationDocument(Request $request): Response
+    {
+        $company = $request->user()->company;
+
+        if (! $company || ! $company->verification_document_path || ! Storage::disk('local')->exists($company->verification_document_path)) {
+            return response()->json([
+                'message' => 'Dokumen verifikasi perusahaan belum tersedia.',
+            ], 404);
+        }
+
+        $mimeType = Storage::disk('local')->mimeType($company->verification_document_path) ?: 'application/octet-stream';
+
+        return Storage::disk('local')->response(
+            $company->verification_document_path,
+            $company->verification_document_original_name ?: 'dokumen-verifikasi',
+            ['Content-Type' => $mimeType]
+        );
     }
 
     public function downloadDefaultCv(Request $request): Response

@@ -32,7 +32,7 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(['pelamar', 'perusahaan'])],
-            'company_name' => ['required_if:role,perusahaan', 'nullable', 'string', 'max:150'],
+            'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:30'],
             'city' => ['nullable', 'string', 'max:120'],
         ], [
@@ -45,27 +45,26 @@ class AuthController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'role.required' => 'Peran akun wajib dipilih.',
             'role.in' => 'Peran akun harus pelamar atau perusahaan.',
-            'company_name.required_if' => 'Nama perusahaan wajib diisi untuk akun perusahaan.',
         ]);
 
         try {
             $user = DB::transaction(function () use ($validated) {
                 $user = User::create([
-                    'name' => $validated['name'],
+                    'name' => trim($validated['name']),
                     'email' => strtolower(trim($validated['email'])),
                     'password' => $validated['password'],
                     'role' => $validated['role'],
                     'is_active' => true,
-                    'phone' => $validated['phone'] ?? null,
-                    'city' => $validated['city'] ?? null,
+                    'phone' => isset($validated['phone']) && trim((string) $validated['phone']) !== '' ? trim((string) $validated['phone']) : null,
+                    'city' => isset($validated['city']) && trim((string) $validated['city']) !== '' ? trim((string) $validated['city']) : null,
                 ]);
 
-                if ($validated['role'] === 'perusahaan') {
-                    $companyName = trim((string) $validated['company_name']);
+                $companyName = trim((string) ($validated['company_name'] ?? ''));
+                if ($validated['role'] === 'perusahaan' && $companyName !== '') {
                     $user->company()->create([
                         'name' => $companyName,
                         'slug' => $this->generateUniqueCompanySlug($companyName),
-                        'location' => $validated['city'] ?? null,
+                        'location' => $user->city,
                     ]);
                 }
 
@@ -154,11 +153,13 @@ class AuthController extends Controller
 
         $user->refresh()->load('company');
         $token = $user->createToken('auth_token')->plainTextToken;
+        $profileStatus = $user->profile_status;
 
         return response()->json([
             'message' => 'Email berhasil diverifikasi. Selamat datang di LokerNusa.',
             'token' => $token,
             'token_type' => 'Bearer',
+            'needs_profile_completion' => ! ($profileStatus['is_complete'] ?? true),
             'user' => $user,
         ]);
     }
