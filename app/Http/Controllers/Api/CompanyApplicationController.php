@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ApplicationStatusMail;
 use App\Mail\InterviewScheduledMail;
 use App\Models\AppNotification;
 use App\Models\Company;
@@ -216,11 +217,31 @@ class CompanyApplicationController extends Controller
                 || $previousLocation !== $application->interview_location
             );
 
+        $shouldSendDecisionEmail = in_array($validated['status'], ['accepted', 'rejected'], true)
+            && $previousStatus !== $validated['status']
+            && $application->applicant?->email;
+
         $emailSent = false;
         if ($shouldSendInterviewEmail) {
             try {
                 Mail::to($application->applicant->email)->queue(
                     new InterviewScheduledMail($application)
+                );
+                $emailSent = true;
+            } catch (\Throwable $e) {
+                $emailSent = false;
+            }
+        } elseif ($shouldSendDecisionEmail) {
+            try {
+                Mail::to($application->applicant->email)->queue(
+                    new ApplicationStatusMail(
+                        applicantName: $application->applicant->name ?: 'Pelamar',
+                        jobTitle: $application->jobVacancy?->title ?? 'Lowongan',
+                        companyName: $application->jobVacancy?->company?->name ?? 'Perusahaan',
+                        status: $validated['status'],
+                        companyNotes: $application->company_notes,
+                        updatedAt: now()->timezone('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+                    )
                 );
                 $emailSent = true;
             } catch (\Throwable $e) {
@@ -265,6 +286,10 @@ class CompanyApplicationController extends Controller
             $message = $emailSent
                 ? 'Status wawancara disimpan dan email undangan telah dikirim ke pelamar.'
                 : 'Status wawancara disimpan, tetapi pengiriman email undangan gagal. Periksa pengaturan SMTP.';
+        } elseif ($shouldSendDecisionEmail) {
+            $message = $emailSent
+                ? "Status lamaran diperbarui menjadi {$statusText} dan pemberitahuan email telah dijadwalkan."
+                : "Status lamaran diperbarui menjadi {$statusText}, tetapi pengiriman email gagal.";
         }
 
         return response()->json([

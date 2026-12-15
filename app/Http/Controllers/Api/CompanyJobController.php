@@ -8,6 +8,7 @@ use App\Models\JobApplication;
 use App\Models\JobVacancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +31,9 @@ class CompanyJobController extends Controller
                     'total_applications' => 0,
                     'pending_applications' => 0,
                 ],
+                'trends' => [
+                    'monthly' => $this->buildMonthlyTrends(collect(), collect()),
+                ],
                 'recent_jobs' => [],
             ]);
         }
@@ -50,6 +54,17 @@ class CompanyJobController extends Controller
             ->where('status', 'submitted')
             ->count();
 
+        $since = now()->startOfMonth()->subMonths(5);
+        $jobTimestamps = (clone $baseQuery)
+            ->where('created_at', '>=', $since)
+            ->pluck('created_at');
+        $applicationTimestamps = $jobIds->isEmpty()
+            ? collect()
+            : JobApplication::query()
+                ->whereIn('job_vacancy_id', $jobIds)
+                ->where('created_at', '>=', $since)
+                ->pluck('created_at');
+
         $recentJobs = $company->jobVacancies()
             ->with('category')
             ->withCount('applications')
@@ -68,8 +83,48 @@ class CompanyJobController extends Controller
                 'total_applications' => $totalApplications,
                 'pending_applications' => $pendingApplications,
             ],
+            'trends' => [
+                'monthly' => $this->buildMonthlyTrends($jobTimestamps, $applicationTimestamps),
+            ],
             'recent_jobs' => $recentJobs,
         ]);
+    }
+
+    private function buildMonthlyTrends($jobTimestamps, $applicationTimestamps): array
+    {
+        $monthNames = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $buckets = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $date = now()->startOfMonth()->subMonths($i);
+            $key = $date->format('Y-m');
+            $buckets[$key] = [
+                'month' => $key,
+                'label' => $monthNames[(int) $date->format('n')].' '.$date->format('y'),
+                'jobs' => 0,
+                'applications' => 0,
+            ];
+        }
+
+        foreach ($jobTimestamps as $createdAt) {
+            $key = Carbon::parse($createdAt)->format('Y-m');
+            if (isset($buckets[$key])) {
+                $buckets[$key]['jobs']++;
+            }
+        }
+
+        foreach ($applicationTimestamps as $createdAt) {
+            $key = Carbon::parse($createdAt)->format('Y-m');
+            if (isset($buckets[$key])) {
+                $buckets[$key]['applications']++;
+            }
+        }
+
+        return array_values($buckets);
     }
 
     public function index(Request $request): JsonResponse

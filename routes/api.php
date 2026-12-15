@@ -44,6 +44,7 @@ Route::get('/health', function () {
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/jobs', [JobVacancyController::class, 'index']);
 Route::get('/jobs/{slug}', [JobVacancyController::class, 'show']);
+Route::get('/companies', [PublicCompanyController::class, 'index']);
 Route::get('/companies/{slug}', [PublicCompanyController::class, 'show']);
 
 Route::prefix('auth')->group(function () {

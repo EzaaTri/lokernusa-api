@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CompanyVerificationMail;
 use App\Models\AppNotification;
 use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -78,10 +80,28 @@ class AdminCompanyController extends Controller
             '/perusahaan/dasbor'
         );
 
+        $emailSent = false;
+        if ($company->user?->email) {
+            try {
+                Mail::to($company->user->email)->queue(
+                    new CompanyVerificationMail(
+                        recipientName: $company->user->name ?: $company->name,
+                        companyName: $company->name,
+                        isVerified: $nextState,
+                        updatedAt: now()->timezone('Asia/Jakarta')->translatedFormat('d F Y H:i').' WIB',
+                    )
+                );
+                $emailSent = true;
+            } catch (\Throwable $e) {
+                $emailSent = false;
+            }
+        }
+
         return response()->json([
             'message' => $nextState
                 ? 'Perusahaan berhasil diverifikasi.'
                 : 'Verifikasi perusahaan berhasil dibatalkan.',
+            'email_sent' => $emailSent,
             'company' => $company,
         ]);
     }
