@@ -32,6 +32,8 @@ class User extends Authenticatable
         'city',
         'bio',
         'avatar_path',
+        'default_cv_path',
+        'default_cv_original_name',
     ];
 
     /**
@@ -42,6 +44,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'default_cv_path',
     ];
 
     /**
@@ -51,6 +54,7 @@ class User extends Authenticatable
      */
     protected $appends = [
         'avatar_url',
+        'has_default_cv',
     ];
 
     /**
@@ -89,5 +93,10 @@ class User extends Authenticatable
         }
 
         return Storage::disk('public')->url($this->avatar_path);
+    }
+
+    public function getHasDefaultCvAttribute(): bool
+    {
+        return ! empty($this->default_cv_path);
     }
 }

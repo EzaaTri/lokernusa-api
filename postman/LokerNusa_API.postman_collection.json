@@ -51,6 +51,11 @@
       "type": "string"
     },
     {
+      "key": "company_slug",
+      "value": "pt-nusantara-tech-indonesia",
+      "type": "string"
+    },
+    {
       "key": "user_id",
       "value": "",
       "type": "string"
@@ -594,6 +599,12 @@
                   "type": "file",
                   "src": "",
                   "disabled": true
+                },
+                {
+                  "key": "default_cv",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true
                 }
               ]
             },
@@ -604,6 +615,39 @@
               ],
               "path": [
                 "profile"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download My Default CV (Pelamar)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/pdf",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/cv",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "cv"
               ]
             }
           }
@@ -774,6 +818,29 @@
               "path": [
                 "jobs",
                 "{{job_slug}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Public Company Profile by Slug",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/companies/{{company_slug}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "companies",
+                "{{company_slug}}"
               ]
             }
           }
@@ -1034,6 +1101,12 @@
                   "key": "cv",
                   "type": "file",
                   "src": ""
+                },
+                {
+                  "key": "use_default_cv",
+                  "value": "true",
+                  "type": "text",
+                  "disabled": true
                 },
                 {
                   "key": "cover_letter",

@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class JobApplicationController extends Controller
@@ -69,6 +70,17 @@ class JobApplicationController extends Controller
             }));
         }
 
+        $useDefaultCv = filter_var($request->input('use_default_cv', false), FILTER_VALIDATE_BOOLEAN);
+
+        if ($useDefaultCv && (! $user->default_cv_path || ! Storage::disk('local')->exists($user->default_cv_path))) {
+            return response()->json([
+                'message' => 'Anda belum memiliki CV utama di profil. Unggah CV utama di halaman profil atau unggah file CV baru.',
+                'errors' => [
+                    'cv' => ['CV utama belum tersedia di profil Anda.'],
+                ],
+            ], 422);
+        }
+
         $dataToValidate = [
             'cv' => $request->file('cv'),
             'cover_letter' => $request->input('cover_letter'),
@@ -76,8 +88,12 @@ class JobApplicationController extends Controller
             'portfolio_links' => $parsedLinks,
         ];
 
+        $cvRules = $useDefaultCv
+            ? ['nullable', 'file', 'mimes:pdf', 'max:5120']
+            : ['required', 'file', 'mimes:pdf', 'max:5120'];
+
         $validator = Validator::make($dataToValidate, [
-            'cv' => ['required', 'file', 'mimes:pdf', 'max:5120'],
+            'cv' => $cvRules,
             'cover_letter' => ['nullable', 'string', 'max:3000'],
             'portfolio_url' => ['nullable', 'url', 'max:255'],
             'portfolio_links' => ['nullable', 'array', 'max:3'],
@@ -121,14 +137,21 @@ class JobApplicationController extends Controller
             ];
         }
 
-        $cvFile = $request->file('cv');
-        $cvPath = $cvFile->store('cvs', 'local');
+        if ($useDefaultCv && ! $request->hasFile('cv')) {
+            $cvPath = 'cvs/'.Str::uuid()->toString().'.pdf';
+            Storage::disk('local')->copy($user->default_cv_path, $cvPath);
+            $cvOriginalName = $user->default_cv_original_name ?: 'cv-utama.pdf';
+        } else {
+            $cvFile = $request->file('cv');
+            $cvPath = $cvFile->store('cvs', 'local');
+            $cvOriginalName = $cvFile->getClientOriginalName();
+        }
 
         $application = JobApplication::create([
             'job_vacancy_id' => $job->id,
             'user_id' => $user->id,
             'cv_path' => $cvPath,
-            'cv_original_name' => $cvFile->getClientOriginalName(),
+            'cv_original_name' => $cvOriginalName,
             'cover_letter' => $validated['cover_letter'] ?? null,
             'portfolio_url' => $cleanLinks[0]['url'] ?? null,
             'portfolio_links' => $cleanLinks,

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\CompanyJobController;
 use App\Http\Controllers\Api\JobApplicationController;
 use App\Http\Controllers\Api\JobVacancyController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PublicCompanyController;
 use App\Http\Controllers\Api\SavedJobController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,7 @@ Route::get('/health', function () {
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/jobs', [JobVacancyController::class, 'index']);
 Route::get('/jobs/{slug}', [JobVacancyController::class, 'show']);
+Route::get('/companies/{slug}', [PublicCompanyController::class, 'show']);
 
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
@@ -62,6 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/applications/{application}/cv', [JobApplicationController::class, 'downloadCv']);
 
     Route::middleware('role:pelamar')->group(function () {
+        Route::get('/profile/cv', [ProfileController::class, 'downloadDefaultCv']);
         Route::post('/jobs/{slug}/apply', [JobApplicationController::class, 'apply']);
         Route::get('/applications', [JobApplicationController::class, 'myApplications']);
         Route::delete('/applications/{application}', [JobApplicationController::class, 'cancel']);

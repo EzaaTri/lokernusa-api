@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProfileController extends Controller
 {
@@ -26,6 +27,11 @@ class ProfileController extends Controller
             'remove_avatar' => ['nullable'],
         ];
 
+        if ($user->role === 'pelamar') {
+            $rules['default_cv'] = ['nullable', 'file', 'mimes:pdf', 'max:5120'];
+            $rules['remove_default_cv'] = ['nullable'];
+        }
+
         if ($user->role === 'perusahaan') {
             $rules['company_name'] = ['sometimes', 'required', 'string', 'max:150'];
             $rules['company_industry'] = ['nullable', 'string', 'max:120'];
@@ -41,6 +47,9 @@ class ProfileController extends Controller
             'avatar.image' => 'File foto profil harus berupa gambar.',
             'avatar.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
             'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
+            'default_cv.file' => 'CV utama harus berupa file yang valid.',
+            'default_cv.mimes' => 'CV utama harus berformat PDF.',
+            'default_cv.max' => 'Ukuran CV utama maksimal 5 MB.',
             'company_name.required' => 'Nama perusahaan wajib diisi.',
             'company_website.url' => 'Alamat situs perusahaan harus berupa URL yang valid.',
             'company_logo.image' => 'File logo perusahaan harus berupa gambar.',
@@ -49,9 +58,10 @@ class ProfileController extends Controller
         ]);
 
         $removeAvatar = filter_var($request->input('remove_avatar', false), FILTER_VALIDATE_BOOLEAN);
+        $removeDefaultCv = filter_var($request->input('remove_default_cv', false), FILTER_VALIDATE_BOOLEAN);
         $removeCompanyLogo = filter_var($request->input('remove_company_logo', false), FILTER_VALIDATE_BOOLEAN);
 
-        DB::transaction(function () use ($request, $user, $validated, $removeAvatar, $removeCompanyLogo) {
+        DB::transaction(function () use ($request, $user, $validated, $removeAvatar, $removeDefaultCv, $removeCompanyLogo) {
             $avatarPath = $user->avatar_path;
 
             if ($request->hasFile('avatar')) {
@@ -67,12 +77,35 @@ class ProfileController extends Controller
                 $avatarPath = null;
             }
 
+            $defaultCvPath = $user->default_cv_path;
+            $defaultCvOriginalName = $user->default_cv_original_name;
+
+            if ($user->role === 'pelamar') {
+                if ($request->hasFile('default_cv')) {
+                    $cvFile = $request->file('default_cv');
+                    $newCvPath = $cvFile->store('default-cvs', 'local');
+                    if ($defaultCvPath && Storage::disk('local')->exists($defaultCvPath)) {
+                        Storage::disk('local')->delete($defaultCvPath);
+                    }
+                    $defaultCvPath = $newCvPath;
+                    $defaultCvOriginalName = $cvFile->getClientOriginalName();
+                } elseif ($removeDefaultCv) {
+                    if ($defaultCvPath && Storage::disk('local')->exists($defaultCvPath)) {
+                        Storage::disk('local')->delete($defaultCvPath);
+                    }
+                    $defaultCvPath = null;
+                    $defaultCvOriginalName = null;
+                }
+            }
+
             $user->update([
                 'name' => $validated['name'],
                 'phone' => $validated['phone'] ?? null,
                 'city' => $validated['city'] ?? null,
                 'bio' => $validated['bio'] ?? null,
                 'avatar_path' => $avatarPath,
+                'default_cv_path' => $defaultCvPath,
+                'default_cv_original_name' => $defaultCvOriginalName,
             ]);
 
             if ($user->role === 'perusahaan') {
@@ -139,6 +172,23 @@ class ProfileController extends Controller
             'message' => 'Profil berhasil diperbarui.',
             'user' => $user,
         ]);
+    }
+
+    public function downloadDefaultCv(Request $request): Response
+    {
+        $user = $request->user();
+
+        if (! $user->default_cv_path || ! Storage::disk('local')->exists($user->default_cv_path)) {
+            return response()->json([
+                'message' => 'CV utama belum tersedia di profil Anda.',
+            ], 404);
+        }
+
+        return Storage::disk('local')->response(
+            $user->default_cv_path,
+            $user->default_cv_original_name ?: 'cv-utama.pdf',
+            ['Content-Type' => 'application/pdf']
+        );
     }
 
     public function updatePassword(Request $request): JsonResponse
