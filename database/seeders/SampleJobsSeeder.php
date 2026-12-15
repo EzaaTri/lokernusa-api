@@ -20,7 +20,7 @@ class SampleJobsSeeder extends Seeder
             return;
         }
 
-        User::updateOrCreate(
+        $budi = User::updateOrCreate(
             ['email' => 'budi@example.com'],
             [
                 'name' => 'Budi Santoso',
@@ -31,6 +31,9 @@ class SampleJobsSeeder extends Seeder
                 'bio' => 'Web developer yang fokus pada Laravel dan React JS.',
             ]
         );
+        if (! $budi->email_verified_at) {
+            $budi->forceFill(['email_verified_at' => now()])->save();
+        }
 
         $techUser = User::updateOrCreate(
             ['email' => 'hrd@nusantaratech.id'],
@@ -43,6 +46,9 @@ class SampleJobsSeeder extends Seeder
                 'bio' => 'Talent Acquisition di PT Nusantara Tech Indonesia.',
             ]
         );
+        if (! $techUser->email_verified_at) {
+            $techUser->forceFill(['email_verified_at' => now()])->save();
+        }
 
         $techCompany = Company::updateOrCreate(
             ['user_id' => $techUser->id],
@@ -68,6 +74,9 @@ class SampleJobsSeeder extends Seeder
                 'bio' => 'People Operations di CV Kreasi Digital Mandiri.',
             ]
         );
+        if (! $creativeUser->email_verified_at) {
+            $creativeUser->forceFill(['email_verified_at' => now()])->save();
+        }
 
         $creativeCompany = Company::updateOrCreate(
             ['user_id' => $creativeUser->id],

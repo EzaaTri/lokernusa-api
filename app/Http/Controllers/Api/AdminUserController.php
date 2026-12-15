@@ -82,6 +82,7 @@ class AdminUserController extends Controller
             'city' => $validated['city'] ?? null,
             'bio' => 'Administrator LokerNusa.',
         ]);
+        $admin->forceFill(['email_verified_at' => now()])->save();
 
         return response()->json([
             'message' => 'Akun Admin baru berhasil dibuat.',

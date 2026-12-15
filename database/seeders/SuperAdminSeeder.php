@@ -12,7 +12,7 @@ class SuperAdminSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
+        $user = User::updateOrCreate(
             ['email' => 'superadmin@lokernusa.id'],
             [
                 'name' => 'Super Admin LokerNusa',
@@ -24,5 +24,8 @@ class SuperAdminSeeder extends Seeder
                 'bio' => 'Pengelola utama tingkat tertinggi platform LokerNusa.',
             ]
         );
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
     }
 }

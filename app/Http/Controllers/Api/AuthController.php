@@ -3,17 +3,26 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EmailOtpMail;
 use App\Models\Company;
+use App\Models\EmailVerificationOtp;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
+    private const OTP_EXPIRY_MINUTES = 10;
+
+    private const OTP_MAX_ATTEMPTS = 5;
+
+    private const OTP_RESEND_COOLDOWN_SECONDS = 60;
+
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -37,38 +46,169 @@ class AuthController extends Controller
             'company_name.required_if' => 'Nama perusahaan wajib diisi untuk akun perusahaan.',
         ]);
 
-        $user = DB::transaction(function () use ($validated) {
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => strtolower(trim($validated['email'])),
-                'password' => $validated['password'],
-                'role' => $validated['role'],
-                'is_active' => true,
-                'phone' => $validated['phone'] ?? null,
-                'city' => $validated['city'] ?? null,
-            ]);
-
-            if ($validated['role'] === 'perusahaan') {
-                $companyName = trim((string) $validated['company_name']);
-                $user->company()->create([
-                    'name' => $companyName,
-                    'slug' => $this->generateUniqueCompanySlug($companyName),
-                    'location' => $validated['city'] ?? null,
+        try {
+            $user = DB::transaction(function () use ($validated) {
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => strtolower(trim($validated['email'])),
+                    'password' => $validated['password'],
+                    'role' => $validated['role'],
+                    'is_active' => true,
+                    'phone' => $validated['phone'] ?? null,
+                    'city' => $validated['city'] ?? null,
                 ]);
-            }
 
-            return $user;
+                if ($validated['role'] === 'perusahaan') {
+                    $companyName = trim((string) $validated['company_name']);
+                    $user->company()->create([
+                        'name' => $companyName,
+                        'slug' => $this->generateUniqueCompanySlug($companyName),
+                        'location' => $validated['city'] ?? null,
+                    ]);
+                }
+
+                $this->issueAndSendOtp($user);
+
+                return $user;
+            });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal mengirim email kode OTP. Periksa pengaturan Gmail SMTP pada file .env.',
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => 'Pendaftaran berhasil. Kode OTP 6 digit telah dikirim ke email Anda.',
+            'requires_verification' => true,
+            'email' => $user->email,
+            'resend_available_in' => self::OTP_RESEND_COOLDOWN_SECONDS,
+        ], 201);
+    }
+
+    public function verifyOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'digits:6'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'otp.required' => 'Kode OTP wajib diisi.',
+            'otp.digits' => 'Kode OTP harus terdiri dari 6 angka.',
+        ]);
+
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+
+        if (! $user) {
+            return response()->json([
+                'message' => 'Akun dengan email tersebut tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($user->email_verified_at) {
+            return response()->json([
+                'message' => 'Email sudah terverifikasi sebelumnya. Silakan masuk.',
+            ], 422);
+        }
+
+        $otpRecord = EmailVerificationOtp::where('user_id', $user->id)->first();
+
+        if (! $otpRecord) {
+            return response()->json([
+                'message' => 'Kode OTP tidak ditemukan. Silakan kirim ulang kode OTP.',
+            ], 422);
+        }
+
+        if ($otpRecord->expires_at->isPast()) {
+            return response()->json([
+                'message' => 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode OTP baru.',
+            ], 422);
+        }
+
+        if ($otpRecord->attempts >= self::OTP_MAX_ATTEMPTS) {
+            return response()->json([
+                'message' => 'Batas 5 kali percobaan tercapai. Silakan kirim ulang kode OTP baru.',
+            ], 422);
+        }
+
+        if (! Hash::check($validated['otp'], $otpRecord->code_hash)) {
+            $otpRecord->increment('attempts');
+            $remaining = max(0, self::OTP_MAX_ATTEMPTS - $otpRecord->attempts);
+
+            return response()->json([
+                'message' => $remaining > 0
+                    ? "Kode OTP tidak sesuai. Sisa percobaan: {$remaining}."
+                    : 'Batas 5 kali percobaan tercapai. Silakan kirim ulang kode OTP baru.',
+                'errors' => [
+                    'otp' => ['Kode OTP tidak sesuai.'],
+                ],
+            ], 422);
+        }
+
+        DB::transaction(function () use ($user, $otpRecord) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $otpRecord->delete();
         });
 
-        $user->load('company');
+        $user->refresh()->load('company');
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'message' => 'Pendaftaran berhasil.',
+            'message' => 'Email berhasil diverifikasi. Selamat datang di LokerNusa.',
             'token' => $token,
             'token_type' => 'Bearer',
             'user' => $user,
-        ], 201);
+        ]);
+    }
+
+    public function resendOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+
+        if (! $user) {
+            return response()->json([
+                'message' => 'Akun dengan email tersebut tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($user->email_verified_at) {
+            return response()->json([
+                'message' => 'Email Anda sudah terverifikasi. Silakan langsung masuk.',
+            ], 422);
+        }
+
+        $existingOtp = EmailVerificationOtp::where('user_id', $user->id)->first();
+        if ($existingOtp) {
+            $elapsed = (int) $existingOtp->last_sent_at->diffInSeconds(now());
+            if ($elapsed < self::OTP_RESEND_COOLDOWN_SECONDS) {
+                $retryAfter = self::OTP_RESEND_COOLDOWN_SECONDS - $elapsed;
+
+                return response()->json([
+                    'message' => "Tunggu {$retryAfter} detik sebelum mengirim ulang kode OTP.",
+                    'retry_after' => $retryAfter,
+                ], 429);
+            }
+        }
+
+        try {
+            $this->issueAndSendOtp($user);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal mengirim ulang email OTP. Periksa pengaturan Gmail SMTP pada file .env.',
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => 'Kode OTP baru telah dikirim ke email Anda.',
+            'resend_available_in' => self::OTP_RESEND_COOLDOWN_SECONDS,
+        ]);
     }
 
     public function login(Request $request): JsonResponse
@@ -99,6 +239,14 @@ class AuthController extends Controller
             ], 403);
         }
 
+        if (! $user->email_verified_at) {
+            return response()->json([
+                'message' => 'Email Anda belum diverifikasi. Silakan masukkan kode OTP yang dikirim ke email Anda.',
+                'requires_verification' => true,
+                'email' => $user->email,
+            ], 403);
+        }
+
         $user->load('company');
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -126,6 +274,25 @@ class AuthController extends Controller
         return response()->json([
             'user' => $user,
         ]);
+    }
+
+    private function issueAndSendOtp(User $user): void
+    {
+        $otpCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        EmailVerificationOtp::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'code_hash' => Hash::make($otpCode),
+                'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
+                'attempts' => 0,
+                'last_sent_at' => now(),
+            ]
+        );
+
+        Mail::to($user->email)->send(
+            new EmailOtpMail($user->name, $otpCode, self::OTP_EXPIRY_MINUTES)
+        );
     }
 
     private function generateUniqueCompanySlug(string $companyName): string

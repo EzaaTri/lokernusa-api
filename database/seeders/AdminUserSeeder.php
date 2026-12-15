@@ -12,7 +12,7 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
+        $user = User::updateOrCreate(
             ['email' => 'admin@lokernusa.id'],
             [
                 'name' => 'Admin LokerNusa',
@@ -23,5 +23,8 @@ class AdminUserSeeder extends Seeder
                 'bio' => 'Administrator utama platform LokerNusa.',
             ]
         );
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
     }
 }
