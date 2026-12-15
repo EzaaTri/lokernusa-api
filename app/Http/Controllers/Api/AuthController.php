@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mail\EmailOtpMail;
+use App\Mail\PasswordResetOtpMail;
 use App\Models\Company;
 use App\Models\EmailVerificationOtp;
+use App\Models\PasswordResetOtp;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -211,6 +213,143 @@ class AuthController extends Controller
         ]);
     }
 
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $neutralMessage = 'Jika email terdaftar dan aktif, kode OTP 6 digit reset kata sandi telah dikirim ke email Anda.';
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! $user->is_active) {
+            return response()->json([
+                'message' => $neutralMessage,
+                'email' => $email,
+                'resend_available_in' => self::OTP_RESEND_COOLDOWN_SECONDS,
+            ]);
+        }
+
+        $existingOtp = PasswordResetOtp::where('user_id', $user->id)->first();
+        if ($existingOtp) {
+            $elapsed = (int) $existingOtp->last_sent_at->diffInSeconds(now());
+            if ($elapsed < self::OTP_RESEND_COOLDOWN_SECONDS) {
+                $retryAfter = self::OTP_RESEND_COOLDOWN_SECONDS - $elapsed;
+
+                return response()->json([
+                    'message' => "Tunggu {$retryAfter} detik sebelum meminta ulang kode OTP reset kata sandi.",
+                    'retry_after' => $retryAfter,
+                ], 429);
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($user) {
+                $this->issueAndSendPasswordResetOtp($user);
+            });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal mengirim email kode OTP reset kata sandi. Periksa pengaturan Gmail SMTP pada file .env.',
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => $neutralMessage,
+            'email' => $user->email,
+            'resend_available_in' => self::OTP_RESEND_COOLDOWN_SECONDS,
+        ]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'digits:6'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'otp.required' => 'Kode OTP wajib diisi.',
+            'otp.digits' => 'Kode OTP harus terdiri dari 6 angka.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! $user->is_active) {
+            return response()->json([
+                'message' => 'Kode OTP tidak valid atau sudah kedaluwarsa.',
+                'errors' => [
+                    'otp' => ['Kode OTP tidak valid atau sudah kedaluwarsa.'],
+                ],
+            ], 422);
+        }
+
+        $otpRecord = PasswordResetOtp::where('user_id', $user->id)->first();
+
+        if (! $otpRecord) {
+            return response()->json([
+                'message' => 'Kode OTP tidak valid atau sudah kedaluwarsa. Silakan minta kode OTP baru.',
+                'errors' => [
+                    'otp' => ['Kode OTP tidak ditemukan.'],
+                ],
+            ], 422);
+        }
+
+        if ($otpRecord->expires_at->isPast()) {
+            return response()->json([
+                'message' => 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode OTP baru.',
+                'errors' => [
+                    'otp' => ['Kode OTP sudah kedaluwarsa.'],
+                ],
+            ], 422);
+        }
+
+        if ($otpRecord->attempts >= self::OTP_MAX_ATTEMPTS) {
+            return response()->json([
+                'message' => 'Batas 5 kali percobaan tercapai. Silakan kirim ulang kode OTP baru.',
+                'errors' => [
+                    'otp' => ['Batas percobaan OTP telah tercapai.'],
+                ],
+            ], 422);
+        }
+
+        if (! Hash::check($validated['otp'], $otpRecord->code_hash)) {
+            $otpRecord->increment('attempts');
+            $remaining = max(0, self::OTP_MAX_ATTEMPTS - $otpRecord->attempts);
+
+            return response()->json([
+                'message' => $remaining > 0
+                    ? "Kode OTP tidak sesuai. Sisa percobaan: {$remaining}."
+                    : 'Batas 5 kali percobaan tercapai. Silakan kirim ulang kode OTP baru.',
+                'errors' => [
+                    'otp' => ['Kode OTP tidak sesuai.'],
+                ],
+            ], 422);
+        }
+
+        DB::transaction(function () use ($user, $otpRecord, $validated) {
+            $user->forceFill([
+                'password' => $validated['password'],
+            ])->save();
+
+            $otpRecord->delete();
+            $user->tokens()->delete();
+        });
+
+        return response()->json([
+            'message' => 'Kata sandi berhasil diatur ulang. Semua sesi lama telah keluar. Silakan masuk dengan kata sandi baru Anda.',
+        ]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -292,6 +431,25 @@ class AuthController extends Controller
 
         Mail::to($user->email)->send(
             new EmailOtpMail($user->name, $otpCode, self::OTP_EXPIRY_MINUTES)
+        );
+    }
+
+    private function issueAndSendPasswordResetOtp(User $user): void
+    {
+        $otpCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        PasswordResetOtp::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'code_hash' => Hash::make($otpCode),
+                'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
+                'attempts' => 0,
+                'last_sent_at' => now(),
+            ]
+        );
+
+        Mail::to($user->email)->send(
+            new PasswordResetOtpMail($user->name, $otpCode, self::OTP_EXPIRY_MINUTES)
         );
     }
 
