@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\AdminCategoryController;
+use App\Http\Controllers\Api\AdminCompanyController;
+use App\Http\Controllers\Api\AdminDashboardController;
+use App\Http\Controllers\Api\AdminJobController;
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CompanyApplicationController;
@@ -74,5 +79,25 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/applications', [CompanyApplicationController::class, 'index']);
         Route::patch('/applications/{application}/status', [CompanyApplicationController::class, 'updateStatus']);
+    });
+
+    Route::prefix('admin')->middleware('role:admin')->group(function () {
+        Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+
+        Route::get('/categories', [AdminCategoryController::class, 'index']);
+        Route::post('/categories', [AdminCategoryController::class, 'store']);
+        Route::put('/categories/{category}', [AdminCategoryController::class, 'update']);
+        Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
+
+        Route::get('/companies', [AdminCompanyController::class, 'index']);
+        Route::patch('/companies/{company}/verify', [AdminCompanyController::class, 'toggleVerify']);
+
+        Route::get('/jobs', [AdminJobController::class, 'index']);
+        Route::patch('/jobs/{job}/status', [AdminJobController::class, 'updateStatus']);
+        Route::delete('/jobs/{job}', [AdminJobController::class, 'destroy']);
+
+        Route::get('/users', [AdminUserController::class, 'index']);
+        Route::patch('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive']);
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
     });
 });

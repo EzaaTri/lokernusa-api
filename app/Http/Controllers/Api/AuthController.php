@@ -43,6 +43,7 @@ class AuthController extends Controller
                 'email' => strtolower(trim($validated['email'])),
                 'password' => $validated['password'],
                 'role' => $validated['role'],
+                'is_active' => true,
                 'phone' => $validated['phone'] ?? null,
                 'city' => $validated['city'] ?? null,
             ]);
@@ -90,6 +91,12 @@ class AuthController extends Controller
                     'email' => ['Email atau kata sandi salah.'],
                 ],
             ], 422);
+        }
+
+        if (! $user->is_active) {
+            return response()->json([
+                'message' => 'Akun Anda sedang dinonaktifkan oleh administrator.',
+            ], 403);
         }
 
         $user->load('company');
