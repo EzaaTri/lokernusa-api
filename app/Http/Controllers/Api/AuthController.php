@@ -25,12 +25,63 @@ class AuthController extends Controller
 
     private const OTP_RESEND_COOLDOWN_SECONDS = 60;
 
+    private const DISPOSABLE_EMAIL_DOMAINS = [
+        'mailinator.com',
+        'yopmail.com',
+        'tempmail.com',
+        'temp-mail.org',
+        '10minutemail.com',
+        'guerrillamail.com',
+        'sharklasers.com',
+        'trashmail.com',
+    ];
+
     public function register(Request $request): JsonResponse
     {
+        $role = (string) $request->input('role', '');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                'unique:users,email',
+                function (string $attribute, mixed $value, \Closure $fail) use ($role) {
+                    $email = strtolower(trim((string) $value));
+                    $parts = explode('@', $email);
+                    $domain = $parts[1] ?? '';
+
+                    if ($role === 'pelamar' && $domain !== 'gmail.com') {
+                        $fail('Pendaftaran pelamar wajib menggunakan alamat email @gmail.com.');
+
+                        return;
+                    }
+
+                    if (in_array($domain, self::DISPOSABLE_EMAIL_DOMAINS, true)) {
+                        $fail('Domain email sementara tidak diperbolehkan. Gunakan email aktif yang permanen.');
+                    }
+                },
+            ],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $pass = (string) $value;
+                    if (! preg_match('/[A-Z]/', $pass)) {
+                        $fail('Kata sandi wajib mengandung minimal 1 huruf besar.');
+                    }
+                    if (! preg_match('/[a-z]/', $pass)) {
+                        $fail('Kata sandi wajib mengandung minimal 1 huruf kecil.');
+                    }
+                    if (! preg_match('/[0-9]/', $pass)) {
+                        $fail('Kata sandi wajib mengandung minimal 1 angka.');
+                    }
+                },
+            ],
             'role' => ['required', Rule::in(['pelamar', 'perusahaan'])],
             'company_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:30'],
