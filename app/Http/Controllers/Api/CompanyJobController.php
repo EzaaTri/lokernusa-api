@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\JobApplication;
 use App\Models\JobVacancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,14 +18,24 @@ class CompanyJobController extends Controller
         $company = $this->resolveCompany($request);
 
         $baseQuery = $company->jobVacancies();
+        $jobIds = (clone $baseQuery)->pluck('id');
 
         $totalJobs = (clone $baseQuery)->count();
         $publishedJobs = (clone $baseQuery)->where('status', 'published')->count();
         $draftJobs = (clone $baseQuery)->where('status', 'draft')->count();
         $closedJobs = (clone $baseQuery)->where('status', 'closed')->count();
 
+        $totalApplications = JobApplication::query()
+            ->whereIn('job_vacancy_id', $jobIds)
+            ->count();
+        $pendingApplications = JobApplication::query()
+            ->whereIn('job_vacancy_id', $jobIds)
+            ->where('status', 'submitted')
+            ->count();
+
         $recentJobs = $company->jobVacancies()
             ->with('category')
+            ->withCount('applications')
             ->orderByDesc('created_at')
             ->limit(5)
             ->get();
@@ -36,6 +47,8 @@ class CompanyJobController extends Controller
                 'published_jobs' => $publishedJobs,
                 'draft_jobs' => $draftJobs,
                 'closed_jobs' => $closedJobs,
+                'total_applications' => $totalApplications,
+                'pending_applications' => $pendingApplications,
             ],
             'recent_jobs' => $recentJobs,
         ]);
@@ -45,7 +58,9 @@ class CompanyJobController extends Controller
     {
         $company = $this->resolveCompany($request);
 
-        $query = $company->jobVacancies()->with('category');
+        $query = $company->jobVacancies()
+            ->with('category')
+            ->withCount('applications');
 
         $status = trim((string) $request->query('status', ''));
         if ($status !== '') {
@@ -120,7 +135,7 @@ class CompanyJobController extends Controller
             ], 403);
         }
 
-        $job->load(['category', 'company']);
+        $job->load(['category', 'company'])->loadCount('applications');
 
         return response()->json([
             'job' => $job,
@@ -199,7 +214,7 @@ class CompanyJobController extends Controller
         }
 
         return $request->validate([
-            'category_id' => ['required', 'integer', 'exists:job_categories,id'],
+            'category_id' => ['required', 'uuid', 'exists:job_categories,id'],
             'title' => ['required', 'string', 'max:180'],
             'location' => ['required', 'string', 'max:150'],
             'employment_type' => [
@@ -216,6 +231,7 @@ class CompanyJobController extends Controller
             'status' => ['sometimes', Rule::in(['published', 'draft', 'closed'])],
         ], [
             'category_id.required' => 'Kategori pekerjaan wajib dipilih.',
+            'category_id.uuid' => 'Format kategori pekerjaan tidak valid.',
             'category_id.exists' => 'Kategori pekerjaan tidak valid.',
             'title.required' => 'Judul lowongan wajib diisi.',
             'location.required' => 'Lokasi kerja wajib diisi.',
@@ -257,7 +273,7 @@ class CompanyJobController extends Controller
         ]);
     }
 
-    private function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    private function generateUniqueSlug(string $title, ?string $ignoreId = null): string
     {
         $baseSlug = Str::slug($title);
         if ($baseSlug === '') {

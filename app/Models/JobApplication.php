@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class JobApplication extends Model
+{
+    use HasFactory, HasUuids;
+
+    protected $fillable = [
+        'job_vacancy_id',
+        'user_id',
+        'cv_path',
+        'cv_original_name',
+        'cover_letter',
+        'portfolio_url',
+        'status',
+        'company_notes',
+        'reviewed_at',
+    ];
+
+    protected $hidden = [
+        'cv_path',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    public function jobVacancy(): BelongsTo
+    {
+        return $this->belongsTo(JobVacancy::class, 'job_vacancy_id');
+    }
+
+    public function applicant(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+}

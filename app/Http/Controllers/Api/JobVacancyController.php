@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\JobApplication;
 use App\Models\JobVacancy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class JobVacancyController extends Controller
 {
@@ -32,8 +34,8 @@ class JobVacancyController extends Controller
 
         $category = trim((string) $request->query('category', ''));
         if ($category !== '') {
-            if (ctype_digit($category)) {
-                $query->where('category_id', (int) $category);
+            if (Str::isUuid($category)) {
+                $query->where('category_id', $category);
             } else {
                 $query->whereHas('category', function (Builder $catQuery) use ($category) {
                     $catQuery->where('slug', $category);
@@ -62,14 +64,14 @@ class JobVacancyController extends Controller
             $query
                 ->orderByRaw('CASE WHEN is_salary_visible = 1 THEN 0 ELSE 1 END ASC')
                 ->orderByRaw('COALESCE(salary_max, salary_min, 0) DESC')
-                ->orderByDesc('id');
+                ->orderByDesc('published_at');
         } elseif ($sort === 'deadline_soon') {
             $query
                 ->orderByRaw('CASE WHEN deadline IS NULL THEN 1 ELSE 0 END ASC')
                 ->orderBy('deadline')
-                ->orderByDesc('id');
+                ->orderByDesc('published_at');
         } else {
-            $query->orderByDesc('published_at')->orderByDesc('id');
+            $query->orderByDesc('published_at')->orderByDesc('created_at');
         }
 
         $perPage = (int) $request->query('per_page', 9);
@@ -89,7 +91,7 @@ class JobVacancyController extends Controller
         ]);
     }
 
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse
     {
         $job = JobVacancy::query()
             ->active()
@@ -113,8 +115,19 @@ class JobVacancyController extends Controller
             ->get()
             ->map(fn (JobVacancy $item) => $this->formatPublicJob($item));
 
+        $myApplication = null;
+        $user = $request->user('sanctum');
+        if ($user && $user->role === 'pelamar') {
+            $myApplication = JobApplication::query()
+                ->where('job_vacancy_id', $job->id)
+                ->where('user_id', $user->id)
+                ->first();
+        }
+
         return response()->json([
             'job' => $this->formatPublicJob($job),
+            'has_applied' => $myApplication !== null,
+            'my_application' => $myApplication,
             'related_jobs' => $relatedJobs,
         ]);
     }

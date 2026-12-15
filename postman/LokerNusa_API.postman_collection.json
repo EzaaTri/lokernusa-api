@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "LokerNusa API",
-    "description": "Koleksi Postman untuk menguji API backend LokerNusa dengan Laravel Sanctum Bearer Token.",
+    "description": "Koleksi Postman untuk menguji API backend LokerNusa dengan Laravel Sanctum Bearer Token dan ID berformat UUID.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -16,6 +16,11 @@
       "type": "string"
     },
     {
+      "key": "category_id",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "job_id",
       "value": "",
       "type": "string"
@@ -23,6 +28,11 @@
     {
       "key": "job_slug",
       "value": "backend-developer-laravel-nusantara-tech",
+      "type": "string"
+    },
+    {
+      "key": "application_id",
+      "value": "",
       "type": "string"
     }
   ],
@@ -188,6 +198,54 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@lokernusa.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login Pelamar Contoh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.token) {",
+                  "        pm.collectionVariables.set('token', data.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"budi@example.com\",\n  \"password\": \"password123\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/auth/login",
@@ -450,7 +508,23 @@
       "name": "Categories",
       "item": [
         {
-          "name": "List Categories",
+          "name": "List Categories (Auto Save category_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.categories && data.categories.length > 0) {",
+                  "        pm.collectionVariables.set('category_id', data.categories[0].id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [
@@ -638,7 +712,7 @@
                   "if (pm.response.code === 201) {",
                   "    const data = pm.response.json();",
                   "    if (data.job && data.job.id) {",
-                  "        pm.collectionVariables.set('job_id', String(data.job.id));",
+                  "        pm.collectionVariables.set('job_id', data.job.id);",
                   "        pm.collectionVariables.set('job_slug', data.job.slug);",
                   "    }",
                   "}"
@@ -672,7 +746,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category_id\": 1,\n  \"title\": \"QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 8000000,\n  \"salary_max\": 12000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-01-31\",\n  \"description\": \"Menyusun skenario pengujian otomatis untuk API dan aplikasi web LokerNusa.\",\n  \"requirements\": \"- Pengalaman 1 tahun di bidang QA\\n- Familiar dengan Postman dan pengujian otomatis\",\n  \"status\": \"published\"\n}"
+              "raw": "{\n  \"category_id\": \"{{category_id}}\",\n  \"title\": \"QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 8000000,\n  \"salary_max\": 12000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-01-31\",\n  \"description\": \"Menyusun skenario pengujian otomatis untuk API dan aplikasi web LokerNusa.\",\n  \"requirements\": \"- Pengalaman 1 tahun di bidang QA\\n- Familiar dengan Postman dan pengujian otomatis\",\n  \"status\": \"published\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/company/jobs",
@@ -714,7 +788,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category_id\": 1,\n  \"title\": \"Senior QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"remote\",\n  \"salary_min\": 10000000,\n  \"salary_max\": 15000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-02-15\",\n  \"description\": \"Memimpin pengujian otomatis API dan frontend.\",\n  \"requirements\": \"- Pengalaman minimal 2 tahun di QA Automation\\n- Mahir Postman dan CI/CD\",\n  \"status\": \"published\"\n}"
+              "raw": "{\n  \"category_id\": \"{{category_id}}\",\n  \"title\": \"Senior QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"remote\",\n  \"salary_min\": 10000000,\n  \"salary_max\": 15000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-02-15\",\n  \"description\": \"Memimpin pengujian otomatis API dan frontend.\",\n  \"requirements\": \"- Pengalaman minimal 2 tahun di QA Automation\\n- Mahir Postman dan CI/CD\",\n  \"status\": \"published\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/company/jobs/{{job_id}}",
@@ -759,6 +833,281 @@
                 "company",
                 "jobs",
                 "{{job_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Applicant Applications",
+      "item": [
+        {
+          "name": "Apply Job (Form-Data + CV PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.application && data.application.id) {",
+                  "        pm.collectionVariables.set('application_id', data.application.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cv",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "cover_letter",
+                  "value": "Halo tim HRD, saya sangat tertarik melamar posisi Backend Developer Laravel ini.",
+                  "type": "text"
+                },
+                {
+                  "key": "portfolio_url",
+                  "value": "https://github.com/contoh-pelamar",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/jobs/{{job_slug}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "jobs",
+                "{{job_slug}}",
+                "apply"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Applications",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/applications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "submitted",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download CV PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/pdf",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/applications/{{application_id}}/cv",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "applications",
+                "{{application_id}}",
+                "cv"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel Submitted Application",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/applications/{{application_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "applications",
+                "{{application_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Company Applications",
+      "item": [
+        {
+          "name": "List Company Applicants",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/company/applications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "job_vacancy_id",
+                  "value": "{{job_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "submitted",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Application Status and Notes",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"interview\",\n  \"company_notes\": \"Selamat, berkas Anda lolos seleksi awal. Tim HRD akan menghubungi Anda untuk jadwal wawancara.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/company/applications/{{application_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "applications",
+                "{{application_id}}",
+                "status"
               ]
             }
           }

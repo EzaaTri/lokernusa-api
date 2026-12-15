@@ -173,7 +173,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    private function generateUniqueCompanySlug(string $companyName, ?int $ignoreId = null): string
+    private function generateUniqueCompanySlug(string $companyName, ?string $ignoreId = null): string
     {
         $baseSlug = Str::slug($companyName);
         if ($baseSlug === '') {

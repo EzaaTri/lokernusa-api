@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('job_vacancies', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('company_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('category_id')->constrained('job_categories')->restrictOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('company_id')->constrained('companies')->cascadeOnDelete();
+            $table->foreignUuid('category_id')->constrained('job_categories')->restrictOnDelete();
             $table->string('title', 180);
             $table->string('slug', 210)->unique();
             $table->string('location', 150)->index();

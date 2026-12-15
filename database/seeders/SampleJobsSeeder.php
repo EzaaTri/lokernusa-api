@@ -20,6 +20,18 @@ class SampleJobsSeeder extends Seeder
             return;
         }
 
+        User::updateOrCreate(
+            ['email' => 'budi@example.com'],
+            [
+                'name' => 'Budi Santoso',
+                'password' => 'password123',
+                'role' => 'pelamar',
+                'phone' => '081234567890',
+                'city' => 'Bandung',
+                'bio' => 'Web developer yang fokus pada Laravel dan React JS.',
+            ]
+        );
+
         $techUser = User::updateOrCreate(
             ['email' => 'hrd@nusantaratech.id'],
             [
