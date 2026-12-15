@@ -857,6 +857,26 @@
                   "disabled": true
                 },
                 {
+                  "key": "salary_min",
+                  "value": "5000000",
+                  "disabled": true
+                },
+                {
+                  "key": "salary_max",
+                  "value": "15000000",
+                  "disabled": true
+                },
+                {
+                  "key": "salary_visible_only",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "posted_within",
+                  "value": "7d",
+                  "disabled": true
+                },
+                {
                   "key": "sort",
                   "value": "latest"
                 },

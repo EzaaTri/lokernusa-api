@@ -60,6 +60,43 @@ class JobVacancyController extends Controller
             $query->where('work_mode', $workMode);
         }
 
+        $salaryVisibleOnly = filter_var($request->query('salary_visible_only', false), FILTER_VALIDATE_BOOLEAN);
+        $salaryMinRaw = trim((string) $request->query('salary_min', ''));
+        $salaryMaxRaw = trim((string) $request->query('salary_max', ''));
+        $salaryMin = ($salaryMinRaw !== '' && is_numeric($salaryMinRaw)) ? max(0, (int) $salaryMinRaw) : null;
+        $salaryMax = ($salaryMaxRaw !== '' && is_numeric($salaryMaxRaw)) ? max(0, (int) $salaryMaxRaw) : null;
+
+        if ($salaryMin !== null && $salaryMax !== null && $salaryMin > $salaryMax) {
+            [$salaryMin, $salaryMax] = [$salaryMax, $salaryMin];
+        }
+
+        if ($salaryVisibleOnly || $salaryMin !== null || $salaryMax !== null) {
+            $query->where('is_salary_visible', true)
+                ->where(function (Builder $salaryQuery) {
+                    $salaryQuery->whereNotNull('salary_min')
+                        ->orWhereNotNull('salary_max');
+                });
+        }
+
+        if ($salaryMin !== null) {
+            $query->whereRaw('COALESCE(salary_max, salary_min) >= ?', [$salaryMin]);
+        }
+
+        if ($salaryMax !== null) {
+            $query->whereRaw('COALESCE(salary_min, salary_max) <= ?', [$salaryMax]);
+        }
+
+        $postedWithin = trim((string) $request->query('posted_within', ''));
+        $postedSince = match ($postedWithin) {
+            '24h' => now()->subHours(24),
+            '7d' => now()->subDays(7),
+            '30d' => now()->subDays(30),
+            default => null,
+        };
+        if ($postedSince !== null) {
+            $query->whereRaw('COALESCE(published_at, created_at) >= ?', [$postedSince->toDateTimeString()]);
+        }
+
         $sort = trim((string) $request->query('sort', 'latest'));
         if ($sort === 'highest_salary') {
             $query
