@@ -32,6 +32,8 @@ class ProfileController extends Controller
             $rules['company_location'] = ['nullable', 'string', 'max:150'];
             $rules['company_website'] = ['nullable', 'url', 'max:255'];
             $rules['company_description'] = ['nullable', 'string', 'max:2000'];
+            $rules['company_logo'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
+            $rules['remove_company_logo'] = ['nullable'];
         }
 
         $validated = $request->validate($rules, [
@@ -41,11 +43,15 @@ class ProfileController extends Controller
             'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
             'company_name.required' => 'Nama perusahaan wajib diisi.',
             'company_website.url' => 'Alamat situs perusahaan harus berupa URL yang valid.',
+            'company_logo.image' => 'File logo perusahaan harus berupa gambar.',
+            'company_logo.mimes' => 'Format logo perusahaan harus JPG, JPEG, PNG, atau WEBP.',
+            'company_logo.max' => 'Ukuran logo perusahaan maksimal 2 MB.',
         ]);
 
         $removeAvatar = filter_var($request->input('remove_avatar', false), FILTER_VALIDATE_BOOLEAN);
+        $removeCompanyLogo = filter_var($request->input('remove_company_logo', false), FILTER_VALIDATE_BOOLEAN);
 
-        DB::transaction(function () use ($request, $user, $validated, $removeAvatar) {
+        DB::transaction(function () use ($request, $user, $validated, $removeAvatar, $removeCompanyLogo) {
             $avatarPath = $user->avatar_path;
 
             if ($request->hasFile('avatar')) {
@@ -75,6 +81,21 @@ class ProfileController extends Controller
                     ? trim((string) $validated['company_name'])
                     : ($company?->name ?? $user->name);
 
+                $logoPath = $company?->logo_path;
+
+                if ($request->hasFile('company_logo')) {
+                    $newLogoPath = $request->file('company_logo')->store('company-logos', 'public');
+                    if ($logoPath && Storage::disk('public')->exists($logoPath)) {
+                        Storage::disk('public')->delete($logoPath);
+                    }
+                    $logoPath = $newLogoPath;
+                } elseif ($removeCompanyLogo) {
+                    if ($logoPath && Storage::disk('public')->exists($logoPath)) {
+                        Storage::disk('public')->delete($logoPath);
+                    }
+                    $logoPath = null;
+                }
+
                 if ($company) {
                     $updateData = [
                         'name' => $companyName,
@@ -90,6 +111,7 @@ class ProfileController extends Controller
                         'description' => array_key_exists('company_description', $validated)
                             ? $validated['company_description']
                             : $company->description,
+                        'logo_path' => $logoPath,
                     ];
 
                     if ($companyName !== $company->name) {
@@ -105,6 +127,7 @@ class ProfileController extends Controller
                         'location' => $validated['company_location'] ?? ($validated['city'] ?? null),
                         'website' => $validated['company_website'] ?? null,
                         'description' => $validated['company_description'] ?? null,
+                        'logo_path' => $logoPath,
                     ]);
                 }
             }

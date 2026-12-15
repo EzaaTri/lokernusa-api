@@ -14,6 +14,16 @@
       "key": "token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "job_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "job_slug",
+      "value": "backend-developer-laravel-nusantara-tech",
+      "type": "string"
     }
   ],
   "item": [
@@ -129,7 +139,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"HRD Nusantara Tech\",\n  \"email\": \"hrd@nusantaratech.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"perusahaan\",\n  \"company_name\": \"PT Nusantara Tech Indonesia\",\n  \"phone\": \"0215551234\",\n  \"city\": \"Jakarta\"\n}"
+              "raw": "{\n  \"name\": \"HRD Solusi Karya\",\n  \"email\": \"hrd@solusikarya.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"role\": \"perusahaan\",\n  \"company_name\": \"PT Solusi Karya Digital\",\n  \"phone\": \"0215551234\",\n  \"city\": \"Jakarta\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/auth/register",
@@ -144,7 +154,7 @@
           }
         },
         {
-          "name": "Login (Admin Default)",
+          "name": "Login Admin Default",
           "event": [
             {
               "listen": "test",
@@ -178,6 +188,54 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@lokernusa.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login Perusahaan Contoh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.token) {",
+                  "        pm.collectionVariables.set('token', data.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hrd@nusantaratech.id\",\n  \"password\": \"password123\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/auth/login",
@@ -276,7 +334,7 @@
       "name": "Profile",
       "item": [
         {
-          "name": "Update Profile (Form-Data + Avatar)",
+          "name": "Update Profile (Form-Data + Avatar / Logo)",
           "request": {
             "auth": {
               "type": "bearer",
@@ -301,26 +359,32 @@
               "formdata": [
                 {
                   "key": "name",
-                  "value": "Budi Santoso",
+                  "value": "Rina Wijaya",
                   "type": "text"
                 },
                 {
                   "key": "phone",
-                  "value": "081234567890",
+                  "value": "0215551234",
                   "type": "text"
                 },
                 {
                   "key": "city",
-                  "value": "Bandung",
+                  "value": "Jakarta Selatan",
                   "type": "text"
                 },
                 {
                   "key": "bio",
-                  "value": "Frontend Developer dengan fokus React dan Tailwind CSS.",
+                  "value": "Talent Acquisition di PT Nusantara Tech Indonesia.",
                   "type": "text"
                 },
                 {
                   "key": "avatar",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true
+                },
+                {
+                  "key": "company_logo",
                   "type": "file",
                   "src": "",
                   "disabled": true
@@ -376,6 +440,325 @@
               "path": [
                 "profile",
                 "password"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public Jobs",
+      "item": [
+        {
+          "name": "List Jobs with Search and Filters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/jobs?sort=latest&per_page=9",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "developer",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "teknologi-informasi",
+                  "disabled": true
+                },
+                {
+                  "key": "location",
+                  "value": "Jakarta",
+                  "disabled": true
+                },
+                {
+                  "key": "employment_type",
+                  "value": "full_time",
+                  "disabled": true
+                },
+                {
+                  "key": "work_mode",
+                  "value": "remote",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "latest"
+                },
+                {
+                  "key": "per_page",
+                  "value": "9"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Job Detail by Slug",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/jobs/{{job_slug}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "jobs",
+                "{{job_slug}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Company Jobs",
+      "item": [
+        {
+          "name": "Company Dashboard Stats",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/company/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "dashboard"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Company Jobs",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/company/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "jobs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Company Job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.job && data.job.id) {",
+                  "        pm.collectionVariables.set('job_id', String(data.job.id));",
+                  "        pm.collectionVariables.set('job_slug', data.job.slug);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"title\": \"QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"hybrid\",\n  \"salary_min\": 8000000,\n  \"salary_max\": 12000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-01-31\",\n  \"description\": \"Menyusun skenario pengujian otomatis untuk API dan aplikasi web LokerNusa.\",\n  \"requirements\": \"- Pengalaman 1 tahun di bidang QA\\n- Familiar dengan Postman dan pengujian otomatis\",\n  \"status\": \"published\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/company/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "jobs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Company Job",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"title\": \"Senior QA Automation Engineer\",\n  \"location\": \"Jakarta Selatan\",\n  \"employment_type\": \"full_time\",\n  \"work_mode\": \"remote\",\n  \"salary_min\": 10000000,\n  \"salary_max\": 15000000,\n  \"is_salary_visible\": true,\n  \"deadline\": \"2027-02-15\",\n  \"description\": \"Memimpin pengujian otomatis API dan frontend.\",\n  \"requirements\": \"- Pengalaman minimal 2 tahun di QA Automation\\n- Mahir Postman dan CI/CD\",\n  \"status\": \"published\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/company/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "jobs",
+                "{{job_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Company Job",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/company/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "company",
+                "jobs",
+                "{{job_id}}"
               ]
             }
           }

@@ -1,0 +1,281 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\JobVacancy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class CompanyJobController extends Controller
+{
+    public function dashboard(Request $request): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+
+        $baseQuery = $company->jobVacancies();
+
+        $totalJobs = (clone $baseQuery)->count();
+        $publishedJobs = (clone $baseQuery)->where('status', 'published')->count();
+        $draftJobs = (clone $baseQuery)->where('status', 'draft')->count();
+        $closedJobs = (clone $baseQuery)->where('status', 'closed')->count();
+
+        $recentJobs = $company->jobVacancies()
+            ->with('category')
+            ->orderByDesc('created_at')
+            ->limit(5)
+            ->get();
+
+        return response()->json([
+            'company' => $company,
+            'stats' => [
+                'total_jobs' => $totalJobs,
+                'published_jobs' => $publishedJobs,
+                'draft_jobs' => $draftJobs,
+                'closed_jobs' => $closedJobs,
+            ],
+            'recent_jobs' => $recentJobs,
+        ]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+
+        $query = $company->jobVacancies()->with('category');
+
+        $status = trim((string) $request->query('status', ''));
+        if ($status !== '') {
+            $query->where('status', $status);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(function ($subQuery) use ($term) {
+                $subQuery
+                    ->whereRaw('LOWER(title) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(location) LIKE ?', [$term]);
+            });
+        }
+
+        $perPage = (int) $request->query('per_page', 10);
+        $perPage = max(1, min($perPage, 50));
+
+        $paginator = $query->orderByDesc('created_at')->paginate($perPage);
+
+        return response()->json([
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+        $validated = $this->validateJobPayload($request);
+
+        $status = $validated['status'] ?? 'published';
+
+        $job = $company->jobVacancies()->create([
+            'category_id' => $validated['category_id'],
+            'title' => trim($validated['title']),
+            'slug' => $this->generateUniqueSlug($validated['title']),
+            'location' => trim($validated['location']),
+            'employment_type' => $validated['employment_type'],
+            'work_mode' => $validated['work_mode'],
+            'salary_min' => $validated['salary_min'] ?? null,
+            'salary_max' => $validated['salary_max'] ?? null,
+            'is_salary_visible' => $validated['is_salary_visible'] ?? true,
+            'deadline' => $validated['deadline'] ?? null,
+            'description' => $validated['description'],
+            'requirements' => $validated['requirements'],
+            'status' => $status,
+            'published_at' => $status === 'published' ? now() : null,
+        ]);
+
+        $job->load(['category', 'company']);
+
+        return response()->json([
+            'message' => 'Lowongan pekerjaan berhasil dibuat.',
+            'job' => $job,
+        ], 201);
+    }
+
+    public function show(Request $request, JobVacancy $job): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+
+        if ($job->company_id !== $company->id) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin mengakses lowongan ini.',
+            ], 403);
+        }
+
+        $job->load(['category', 'company']);
+
+        return response()->json([
+            'job' => $job,
+        ]);
+    }
+
+    public function update(Request $request, JobVacancy $job): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+
+        if ($job->company_id !== $company->id) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin mengubah lowongan ini.',
+            ], 403);
+        }
+
+        $validated = $this->validateJobPayload($request);
+
+        $newTitle = trim($validated['title']);
+        $status = $validated['status'] ?? $job->status;
+
+        $updateData = [
+            'category_id' => $validated['category_id'],
+            'title' => $newTitle,
+            'location' => trim($validated['location']),
+            'employment_type' => $validated['employment_type'],
+            'work_mode' => $validated['work_mode'],
+            'salary_min' => $validated['salary_min'] ?? null,
+            'salary_max' => $validated['salary_max'] ?? null,
+            'is_salary_visible' => $validated['is_salary_visible'] ?? true,
+            'deadline' => $validated['deadline'] ?? null,
+            'description' => $validated['description'],
+            'requirements' => $validated['requirements'],
+            'status' => $status,
+        ];
+
+        if ($newTitle !== $job->title) {
+            $updateData['slug'] = $this->generateUniqueSlug($newTitle, $job->id);
+        }
+
+        if ($status === 'published' && ! $job->published_at) {
+            $updateData['published_at'] = now();
+        }
+
+        $job->update($updateData);
+        $job->refresh()->load(['category', 'company']);
+
+        return response()->json([
+            'message' => 'Lowongan pekerjaan berhasil diperbarui.',
+            'job' => $job,
+        ]);
+    }
+
+    public function destroy(Request $request, JobVacancy $job): JsonResponse
+    {
+        $company = $this->resolveCompany($request);
+
+        if ($job->company_id !== $company->id) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin menghapus lowongan ini.',
+            ], 403);
+        }
+
+        $job->delete();
+
+        return response()->json([
+            'message' => 'Lowongan pekerjaan berhasil dihapus.',
+        ]);
+    }
+
+    private function validateJobPayload(Request $request): array
+    {
+        $salaryMaxRules = ['nullable', 'integer', 'min:0'];
+        if ($request->filled('salary_min')) {
+            $salaryMaxRules[] = 'gte:salary_min';
+        }
+
+        return $request->validate([
+            'category_id' => ['required', 'integer', 'exists:job_categories,id'],
+            'title' => ['required', 'string', 'max:180'],
+            'location' => ['required', 'string', 'max:150'],
+            'employment_type' => [
+                'required',
+                Rule::in(['full_time', 'part_time', 'contract', 'internship', 'freelance']),
+            ],
+            'work_mode' => ['required', Rule::in(['wfo', 'hybrid', 'remote'])],
+            'salary_min' => ['nullable', 'integer', 'min:0'],
+            'salary_max' => $salaryMaxRules,
+            'is_salary_visible' => ['sometimes', 'boolean'],
+            'deadline' => ['nullable', 'date'],
+            'description' => ['required', 'string'],
+            'requirements' => ['required', 'string'],
+            'status' => ['sometimes', Rule::in(['published', 'draft', 'closed'])],
+        ], [
+            'category_id.required' => 'Kategori pekerjaan wajib dipilih.',
+            'category_id.exists' => 'Kategori pekerjaan tidak valid.',
+            'title.required' => 'Judul lowongan wajib diisi.',
+            'location.required' => 'Lokasi kerja wajib diisi.',
+            'employment_type.required' => 'Tipe pekerjaan wajib dipilih.',
+            'employment_type.in' => 'Tipe pekerjaan tidak valid.',
+            'work_mode.required' => 'Sistem kerja wajib dipilih.',
+            'work_mode.in' => 'Sistem kerja harus WFO, Hybrid, atau Remote.',
+            'salary_min.integer' => 'Gaji minimal harus berupa angka.',
+            'salary_max.integer' => 'Gaji maksimal harus berupa angka.',
+            'salary_max.gte' => 'Gaji maksimal harus lebih besar atau sama dengan gaji minimal.',
+            'deadline.date' => 'Format batas lamaran tidak valid.',
+            'description.required' => 'Deskripsi pekerjaan wajib diisi.',
+            'requirements.required' => 'Kualifikasi pelamar wajib diisi.',
+            'status.in' => 'Status lowongan tidak valid.',
+        ]);
+    }
+
+    private function resolveCompany(Request $request): Company
+    {
+        $user = $request->user();
+        $company = $user->company;
+
+        if ($company) {
+            return $company;
+        }
+
+        $baseSlug = Str::slug($user->name) ?: 'perusahaan';
+        $slug = $baseSlug;
+        $counter = 2;
+        while (Company::where('slug', $slug)->exists()) {
+            $slug = $baseSlug.'-'.$counter;
+            $counter++;
+        }
+
+        return $user->company()->create([
+            'name' => $user->name,
+            'slug' => $slug,
+            'location' => $user->city,
+        ]);
+    }
+
+    private function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    {
+        $baseSlug = Str::slug($title);
+        if ($baseSlug === '') {
+            $baseSlug = 'lowongan';
+        }
+
+        $slug = $baseSlug;
+        $counter = 2;
+
+        while (
+            JobVacancy::where('slug', $slug)
+                ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = $baseSlug.'-'.$counter;
+            $counter++;
+        }
+
+        return $slug;
+    }
+}
