@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CompanyJobController;
 use App\Http\Controllers\Api\JobApplicationController;
 use App\Http\Controllers\Api\JobVacancyController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\SavedJobController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -57,6 +58,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/jobs/{slug}/apply', [JobApplicationController::class, 'apply']);
         Route::get('/applications', [JobApplicationController::class, 'myApplications']);
         Route::delete('/applications/{application}', [JobApplicationController::class, 'cancel']);
+
+        Route::get('/saved-jobs', [SavedJobController::class, 'index']);
+        Route::post('/jobs/{slug}/save', [SavedJobController::class, 'toggle']);
+        Route::delete('/saved-jobs/{savedJob}', [SavedJobController::class, 'destroy']);
     });
 
     Route::prefix('company')->middleware('role:perusahaan')->group(function () {

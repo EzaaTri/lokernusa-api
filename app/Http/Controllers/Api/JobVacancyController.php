@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
+use App\Models\SavedJob;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,7 +79,12 @@ class JobVacancyController extends Controller
         $perPage = max(1, min($perPage, 50));
 
         $paginator = $query->paginate($perPage);
-        $items = collect($paginator->items())->map(fn (JobVacancy $job) => $this->formatPublicJob($job));
+        $rawItems = collect($paginator->items());
+        $savedIds = $this->getSavedJobIds($request, $rawItems->pluck('id')->all());
+
+        $items = $rawItems->map(
+            fn (JobVacancy $job) => $this->formatPublicJob($job, isset($savedIds[$job->id]))
+        );
 
         return response()->json([
             'data' => $items,
@@ -105,15 +111,21 @@ class JobVacancyController extends Controller
             ], 404);
         }
 
-        $relatedJobs = JobVacancy::query()
+        $relatedRaw = JobVacancy::query()
             ->active()
             ->with(['company', 'category'])
             ->where('category_id', $job->category_id)
             ->where('id', '!=', $job->id)
             ->orderByDesc('published_at')
             ->limit(3)
-            ->get()
-            ->map(fn (JobVacancy $item) => $this->formatPublicJob($item));
+            ->get();
+
+        $allIds = array_merge([$job->id], $relatedRaw->pluck('id')->all());
+        $savedIds = $this->getSavedJobIds($request, $allIds);
+
+        $relatedJobs = $relatedRaw->map(
+            fn (JobVacancy $item) => $this->formatPublicJob($item, isset($savedIds[$item->id]))
+        );
 
         $myApplication = null;
         $user = $request->user('sanctum');
@@ -125,20 +137,40 @@ class JobVacancyController extends Controller
         }
 
         return response()->json([
-            'job' => $this->formatPublicJob($job),
+            'job' => $this->formatPublicJob($job, isset($savedIds[$job->id])),
             'has_applied' => $myApplication !== null,
             'my_application' => $myApplication,
             'related_jobs' => $relatedJobs,
         ]);
     }
 
-    private function formatPublicJob(JobVacancy $job): array
+    private function getSavedJobIds(Request $request, array $jobIds): array
+    {
+        if (empty($jobIds)) {
+            return [];
+        }
+
+        $user = $request->user('sanctum');
+        if (! $user || $user->role !== 'pelamar') {
+            return [];
+        }
+
+        return SavedJob::query()
+            ->where('user_id', $user->id)
+            ->whereIn('job_vacancy_id', $jobIds)
+            ->pluck('job_vacancy_id')
+            ->flip()
+            ->all();
+    }
+
+    private function formatPublicJob(JobVacancy $job, bool $isSaved = false): array
     {
         $data = $job->toArray();
         if (! $job->is_salary_visible) {
             $data['salary_min'] = null;
             $data['salary_max'] = null;
         }
+        $data['is_saved'] = $isSaved;
 
         return $data;
     }

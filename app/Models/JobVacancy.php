@@ -57,6 +57,11 @@ class JobVacancy extends Model
         return $this->hasMany(JobApplication::class, 'job_vacancy_id');
     }
 
+    public function savedByUsers(): HasMany
+    {
+        return $this->hasMany(SavedJob::class, 'job_vacancy_id');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query

@@ -34,6 +34,11 @@
       "key": "application_id",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "saved_job_id",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1108,6 +1113,131 @@
                 "applications",
                 "{{application_id}}",
                 "status"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Saved Jobs",
+      "item": [
+        {
+          "name": "Toggle Save Job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('saved_job_id', data.saved_job_id || '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/jobs/{{job_slug}}/save",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "jobs",
+                "{{job_slug}}",
+                "save"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Saved Jobs",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saved-jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saved-jobs"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "laravel",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Saved Job",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/saved-jobs/{{saved_job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "saved-jobs",
+                "{{saved_job_id}}"
               ]
             }
           }
