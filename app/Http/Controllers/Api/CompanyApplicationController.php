@@ -219,7 +219,7 @@ class CompanyApplicationController extends Controller
         $emailSent = false;
         if ($shouldSendInterviewEmail) {
             try {
-                Mail::to($application->applicant->email)->send(
+                Mail::to($application->applicant->email)->queue(
                     new InterviewScheduledMail($application)
                 );
                 $emailSent = true;

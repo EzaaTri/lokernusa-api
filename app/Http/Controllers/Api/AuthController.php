@@ -430,7 +430,7 @@ class AuthController extends Controller
             ]
         );
 
-        Mail::to($user->email)->send(
+        Mail::to($user->email)->queue(
             new EmailOtpMail($user->name, $otpCode, self::OTP_EXPIRY_MINUTES)
         );
     }
@@ -449,7 +449,7 @@ class AuthController extends Controller
             ]
         );
 
-        Mail::to($user->email)->send(
+        Mail::to($user->email)->queue(
             new PasswordResetOtpMail($user->name, $otpCode, self::OTP_EXPIRY_MINUTES)
         );
     }

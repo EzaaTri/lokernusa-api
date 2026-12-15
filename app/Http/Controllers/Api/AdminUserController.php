@@ -161,7 +161,7 @@ class AdminUserController extends Controller
         $emailSent = false;
         try {
             $deletedAt = now()->timezone(config('app.timezone', 'Asia/Jakarta'))->format('d M Y, H:i').' WIB';
-            Mail::to($recipientEmail)->send(new AccountDeletedMail(
+            Mail::to($recipientEmail)->queue(new AccountDeletedMail(
                 userName: $recipientName,
                 userEmail: $recipientEmail,
                 role: $recipientRole,
