@@ -54,12 +54,45 @@ class AdminUserController extends Controller
         ]);
     }
 
+    public function storeAdmin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'city' => ['nullable', 'string', 'max:120'],
+        ], [
+            'name.required' => 'Nama admin wajib diisi.',
+            'email.required' => 'Email admin wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah terdaftar.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        $admin = User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'password' => $validated['password'],
+            'role' => 'admin',
+            'is_active' => true,
+            'phone' => $validated['phone'] ?? null,
+            'city' => $validated['city'] ?? null,
+            'bio' => 'Administrator LokerNusa.',
+        ]);
+
+        return response()->json([
+            'message' => 'Akun Admin baru berhasil dibuat.',
+            'user' => $admin,
+        ], 201);
+    }
+
     public function toggleActive(Request $request, User $user): JsonResponse
     {
-        if ($user->id === $request->user()->id) {
-            return response()->json([
-                'message' => 'Anda tidak dapat menonaktifkan akun admin yang sedang digunakan.',
-            ], 422);
+        if ($blockResponse = $this->checkHierarchyPermission($request->user(), $user, 'menonaktifkan')) {
+            return $blockResponse;
         }
 
         $nextState = ! $user->is_active;
@@ -81,10 +114,8 @@ class AdminUserController extends Controller
 
     public function destroy(Request $request, User $user): JsonResponse
     {
-        if ($user->id === $request->user()->id) {
-            return response()->json([
-                'message' => 'Anda tidak dapat menghapus akun admin yang sedang digunakan.',
-            ], 422);
+        if ($blockResponse = $this->checkHierarchyPermission($request->user(), $user, 'menghapus')) {
+            return $blockResponse;
         }
 
         $user->load(['company', 'jobApplications']);
@@ -107,5 +138,28 @@ class AdminUserController extends Controller
         return response()->json([
             'message' => 'Akun pengguna berhasil dihapus.',
         ]);
+    }
+
+    private function checkHierarchyPermission(User $actor, User $target, string $actionVerb): ?JsonResponse
+    {
+        if ($target->id === $actor->id) {
+            return response()->json([
+                'message' => "Anda tidak dapat {$actionVerb} akun yang sedang digunakan.",
+            ], 422);
+        }
+
+        if ($target->role === 'super_admin') {
+            return response()->json([
+                'message' => 'Akun Super Admin tidak dapat dinonaktifkan atau dihapus.',
+            ], 403);
+        }
+
+        if ($target->role === 'admin' && $actor->role !== 'super_admin') {
+            return response()->json([
+                'message' => 'Hanya Super Admin yang dapat mengelola akun Admin.',
+            ], 403);
+        }
+
+        return null;
     }
 }

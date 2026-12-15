@@ -18,6 +18,7 @@ class JobApplication extends Model
         'cv_original_name',
         'cover_letter',
         'portfolio_url',
+        'portfolio_links',
         'status',
         'company_notes',
         'reviewed_at',
@@ -30,6 +31,7 @@ class JobApplication extends Model
     protected function casts(): array
     {
         return [
+            'portfolio_links' => 'array',
             'reviewed_at' => 'datetime',
         ];
     }

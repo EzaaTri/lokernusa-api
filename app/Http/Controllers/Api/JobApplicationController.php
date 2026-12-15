@@ -8,6 +8,7 @@ use App\Models\JobVacancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
 class JobApplicationController extends Controller
@@ -38,17 +39,87 @@ class JobApplicationController extends Controller
             ], 422);
         }
 
-        $validated = $request->validate([
+        $rawLinks = $request->input('portfolio_links');
+        $parsedLinks = null;
+
+        if (is_string($rawLinks) && trim($rawLinks) !== '') {
+            $decoded = json_decode($rawLinks, true);
+            if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+                return response()->json([
+                    'message' => 'Format daftar tautan portofolio tidak valid.',
+                    'errors' => [
+                        'portfolio_links' => ['Format daftar tautan portofolio tidak valid.'],
+                    ],
+                ], 422);
+            }
+            $parsedLinks = $decoded;
+        } elseif (is_array($rawLinks)) {
+            $parsedLinks = $rawLinks;
+        }
+
+        if (is_array($parsedLinks)) {
+            $parsedLinks = array_values(array_filter($parsedLinks, function ($item) {
+                if (! is_array($item)) {
+                    return true;
+                }
+                $label = trim((string) ($item['label'] ?? ''));
+                $url = trim((string) ($item['url'] ?? ''));
+
+                return $label !== '' || $url !== '';
+            }));
+        }
+
+        $dataToValidate = [
+            'cv' => $request->file('cv'),
+            'cover_letter' => $request->input('cover_letter'),
+            'portfolio_url' => $request->input('portfolio_url'),
+            'portfolio_links' => $parsedLinks,
+        ];
+
+        $validator = Validator::make($dataToValidate, [
             'cv' => ['required', 'file', 'mimes:pdf', 'max:5120'],
             'cover_letter' => ['nullable', 'string', 'max:3000'],
             'portfolio_url' => ['nullable', 'url', 'max:255'],
+            'portfolio_links' => ['nullable', 'array', 'max:3'],
+            'portfolio_links.*.label' => ['required', 'string', 'max:50'],
+            'portfolio_links.*.url' => ['required', 'url', 'max:255'],
         ], [
             'cv.required' => 'File CV wajib diunggah.',
             'cv.file' => 'CV harus berupa file yang valid.',
             'cv.mimes' => 'File CV harus berformat PDF.',
             'cv.max' => 'Ukuran file CV maksimal 5 MB.',
             'portfolio_url.url' => 'Tautan portofolio harus berupa URL yang valid.',
+            'portfolio_links.array' => 'Daftar tautan portofolio harus berupa array.',
+            'portfolio_links.max' => 'Maksimal 3 tautan portofolio yang diperbolehkan.',
+            'portfolio_links.*.label.required' => 'Label tautan wajib diisi.',
+            'portfolio_links.*.label.max' => 'Label tautan maksimal 50 karakter.',
+            'portfolio_links.*.url.required' => 'URL tautan wajib diisi.',
+            'portfolio_links.*.url.url' => 'Setiap tautan harus berupa URL yang valid diawali http atau https.',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+        $cleanLinks = [];
+
+        if (! empty($validated['portfolio_links'])) {
+            foreach ($validated['portfolio_links'] as $link) {
+                $cleanLinks[] = [
+                    'label' => trim((string) $link['label']),
+                    'url' => trim((string) $link['url']),
+                ];
+            }
+        } elseif (! empty($validated['portfolio_url'])) {
+            $cleanLinks[] = [
+                'label' => 'Portofolio',
+                'url' => trim((string) $validated['portfolio_url']),
+            ];
+        }
 
         $cvFile = $request->file('cv');
         $cvPath = $cvFile->store('cvs', 'local');
@@ -59,7 +130,8 @@ class JobApplicationController extends Controller
             'cv_path' => $cvPath,
             'cv_original_name' => $cvFile->getClientOriginalName(),
             'cover_letter' => $validated['cover_letter'] ?? null,
-            'portfolio_url' => $validated['portfolio_url'] ?? null,
+            'portfolio_url' => $cleanLinks[0]['url'] ?? null,
+            'portfolio_links' => $cleanLinks,
             'status' => 'submitted',
         ]);
 
@@ -130,7 +202,7 @@ class JobApplicationController extends Controller
         $user = $request->user();
         $application->loadMissing('jobVacancy');
 
-        $isAdmin = $user->role === 'admin';
+        $isAdmin = in_array($user->role, ['admin', 'super_admin'], true);
         $isOwnerApplicant = $application->user_id === $user->id;
         $isOwnerCompany = $user->role === 'perusahaan'
             && $user->company

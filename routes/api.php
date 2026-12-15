@@ -81,7 +81,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/applications/{application}/status', [CompanyApplicationController::class, 'updateStatus']);
     });
 
-    Route::prefix('admin')->middleware('role:admin')->group(function () {
+    Route::prefix('admin')->middleware('role:admin,super_admin')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
         Route::get('/categories', [AdminCategoryController::class, 'index']);
@@ -97,6 +97,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/jobs/{job}', [AdminJobController::class, 'destroy']);
 
         Route::get('/users', [AdminUserController::class, 'index']);
+        Route::post('/admins', [AdminUserController::class, 'storeAdmin'])->middleware('role:super_admin');
         Route::patch('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive']);
         Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
     });

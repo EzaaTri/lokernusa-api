@@ -184,6 +184,54 @@
           }
         },
         {
+          "name": "Login Super Admin Default",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.token) {",
+                  "        pm.collectionVariables.set('token', data.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"superadmin@lokernusa.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
           "name": "Login Admin Default",
           "event": [
             {
@@ -913,8 +961,8 @@
                   "type": "text"
                 },
                 {
-                  "key": "portfolio_url",
-                  "value": "https://github.com/contoh-pelamar",
+                  "key": "portfolio_links",
+                  "value": "[{\"label\":\"GitHub\",\"url\":\"https://github.com/contoh-pelamar\"},{\"label\":\"Portofolio Web\",\"url\":\"https://portofolio.example.com\"}]",
                   "type": "text"
                 }
               ]
@@ -1670,6 +1718,64 @@
               "path": [
                 "admin",
                 "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Admin Account (Super Admin Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.user && data.user.id) {",
+                  "        pm.collectionVariables.set('user_id', data.user.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Admin Operasional\",\n  \"email\": \"admin.ops@lokernusa.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"phone\": \"081211112222\",\n  \"city\": \"Bandung\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/admins",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "admins"
               ]
             }
           }
