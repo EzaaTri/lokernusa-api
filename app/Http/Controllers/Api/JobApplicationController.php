@@ -104,10 +104,10 @@ class JobApplicationController extends Controller
         $validator = Validator::make($dataToValidate, [
             'cv' => $cvRules,
             'cover_letter' => ['nullable', 'string', 'max:3000'],
-            'portfolio_url' => ['nullable', 'url', 'max:255'],
+            'portfolio_url' => ['nullable', 'url:http,https', 'max:255'],
             'portfolio_links' => ['nullable', 'array', 'max:3'],
             'portfolio_links.*.label' => ['required', 'string', 'max:50'],
-            'portfolio_links.*.url' => ['required', 'url', 'max:255'],
+            'portfolio_links.*.url' => ['required', 'url:http,https', 'max:255'],
         ], [
             'cv.required' => 'File CV wajib diunggah.',
             'cv.file' => 'CV harus berupa file yang valid.',

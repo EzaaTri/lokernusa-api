@@ -39,7 +39,7 @@ class ProfileController extends Controller
             $rules['company_name'] = ['sometimes', 'required', 'string', 'max:150'];
             $rules['company_industry'] = ['nullable', 'string', 'max:120'];
             $rules['company_location'] = ['nullable', 'string', 'max:150'];
-            $rules['company_website'] = ['nullable', 'url', 'max:255'];
+            $rules['company_website'] = ['nullable', 'url:http,https', 'max:255'];
             $rules['company_description'] = ['nullable', 'string', 'max:2000'];
             $rules['company_logo'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
             $rules['remove_company_logo'] = ['nullable'];
@@ -322,6 +322,11 @@ class ProfileController extends Controller
         $user->update([
             'password' => $validated['password'],
         ]);
+
+        $currentTokenId = $user->currentAccessToken()?->id;
+        if ($currentTokenId) {
+            $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+        }
 
         return response()->json([
             'message' => 'Kata sandi berhasil diperbarui.',
