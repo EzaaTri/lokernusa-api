@@ -69,7 +69,7 @@
     @if($isAccepted)
       Anda dapat meninjau detail lamaran kapan saja melalui halaman Lamaran Saya di LokerNusa.
     @else
-      Tetap semangat dan jelajahi lowongan relevan lainnya di portal LokerNusa.
+      Tetap semangat dan jelajahi lowongan relevan lainnya di LokerNusa.
     @endif
   </p>
 @endsection

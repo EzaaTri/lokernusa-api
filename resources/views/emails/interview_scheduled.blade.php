@@ -70,6 +70,6 @@
   @endif
 
   <p style="margin:0;font-size:12px;line-height:1.6;color:#64748d;">
-    Anda juga dapat meninjau rincian jadwal ini kapan saja di halaman Lamaran Saya pada portal LokerNusa. Semoga sukses dalam proses wawancara Anda.
+    Anda juga dapat meninjau rincian jadwal ini kapan saja di halaman Lamaran Saya di LokerNusa. Semoga sukses dalam proses wawancara Anda.
   </p>
 @endsection

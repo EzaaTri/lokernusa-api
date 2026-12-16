@@ -13,7 +13,7 @@
   </h1>
 
   <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#273951;">
-    Halo <strong>{{ $userName }}</strong>, kami memberitahukan bahwa akun LokerNusa Anda telah dihapus secara permanen oleh administrator sistem. Seluruh sesi login aktif telah dihentikan dan akses ke akun ini tidak lagi tersedia.
+    Halo <strong>{{ $userName }}</strong>, kami memberitahukan bahwa akun LokerNusa Anda telah dihapus secara permanen oleh admin LokerNusa. Seluruh sesi login aktif telah dihentikan dan akses ke akun ini tidak lagi tersedia.
   </p>
 
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f9fc;border:1px solid #e3e8ee;border-radius:10px;margin:0 0 20px;">
@@ -28,7 +28,7 @@
             <td valign="top" style="padding:0 0 6px;font-weight:600;color:#0d253d;">{{ $userEmail }}</td>
           </tr>
           <tr>
-            <td width="135" valign="top" style="padding:0 0 6px;color:#64748d;">Peran Akun</td>
+            <td width="135" valign="top" style="padding:0 0 6px;color:#64748d;">Jenis Akun</td>
             <td valign="top" style="padding:0 0 6px;font-weight:600;color:#0d253d;">{{ $roleLabel }}</td>
           </tr>
           <tr>
@@ -45,7 +45,7 @@
       <tr>
         <td style="padding:16px 18px;">
           <p style="margin:0 0 6px;font-size:12px;font-weight:700;color:#be123c;">
-            Alasan Penghapusan dari Administrator
+            Alasan Penghapusan dari Admin
           </p>
           <p style="margin:0;font-size:13px;line-height:1.6;color:#881337;white-space:pre-line;">{{ $deletionReason }}</p>
         </td>
