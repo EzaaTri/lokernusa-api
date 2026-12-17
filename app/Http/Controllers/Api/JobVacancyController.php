@@ -52,7 +52,7 @@ class JobVacancyController extends Controller
             'page' => $page,
         ]);
 
-        $payload = Cache::remember($cacheKey, 60, function () use (
+        $payload = Cache::remember($cacheKey, 300, function () use (
             $search,
             $category,
             $location,
@@ -183,45 +183,67 @@ class JobVacancyController extends Controller
 
     public function show(Request $request, string $slug): JsonResponse
     {
-        $job = JobVacancy::query()
-            ->active()
-            ->with(['company', 'category'])
-            ->where('slug', $slug)
-            ->first();
+        $cacheKey = PublicCatalogCache::key('job_detail', ['slug' => $slug]);
+        $cached = Cache::get($cacheKey);
 
-        if (! $job) {
-            return response()->json([
-                'message' => 'Lowongan pekerjaan tidak ditemukan atau sudah ditutup.',
-            ], 404);
+        if ($cached === null) {
+            $job = JobVacancy::query()
+                ->active()
+                ->with(['company', 'category'])
+                ->where('slug', $slug)
+                ->first();
+
+            if (! $job) {
+                return response()->json([
+                    'message' => 'Lowongan pekerjaan tidak ditemukan atau sudah ditutup.',
+                ], 404);
+            }
+
+            $relatedRaw = JobVacancy::query()
+                ->active()
+                ->with(['company', 'category'])
+                ->where('category_id', $job->category_id)
+                ->where('id', '!=', $job->id)
+                ->orderByDesc('published_at')
+                ->limit(3)
+                ->get();
+
+            $cached = [
+                'job' => $this->formatPublicJob($job, false),
+                'related_jobs' => $relatedRaw
+                    ->map(fn (JobVacancy $item) => $this->formatPublicJob($item, false))
+                    ->values()
+                    ->all(),
+            ];
+
+            Cache::put($cacheKey, $cached, 300);
         }
 
-        $relatedRaw = JobVacancy::query()
-            ->active()
-            ->with(['company', 'category'])
-            ->where('category_id', $job->category_id)
-            ->where('id', '!=', $job->id)
-            ->orderByDesc('published_at')
-            ->limit(3)
-            ->get();
-
-        $allIds = array_merge([$job->id], $relatedRaw->pluck('id')->all());
+        $jobData = $cached['job'];
+        $relatedJobs = $cached['related_jobs'];
+        $allIds = array_merge([$jobData['id']], array_column($relatedJobs, 'id'));
         $savedIds = $this->getSavedJobIds($request, $allIds);
 
-        $relatedJobs = $relatedRaw->map(
-            fn (JobVacancy $item) => $this->formatPublicJob($item, isset($savedIds[$item->id]))
-        );
+        if (! empty($savedIds)) {
+            $jobData['is_saved'] = isset($savedIds[$jobData['id']]);
+            $relatedJobs = array_map(static function (array $item) use ($savedIds): array {
+                $item['is_saved'] = isset($savedIds[$item['id']]);
+
+                return $item;
+            }, $relatedJobs);
+        }
 
         $myApplication = null;
         $user = $request->user('sanctum');
         if ($user && $user->role === 'pelamar') {
             $myApplication = JobApplication::query()
-                ->where('job_vacancy_id', $job->id)
+                ->where('job_vacancy_id', $jobData['id'])
                 ->where('user_id', $user->id)
                 ->first();
         }
 
         return response()->json([
-            'job' => $this->formatPublicJob($job, isset($savedIds[$job->id])),
+            'job' => $jobData,
             'has_applied' => $myApplication !== null,
             'my_application' => $myApplication,
             'related_jobs' => $relatedJobs,

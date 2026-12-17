@@ -32,7 +32,7 @@ class PublicCompanyController extends Controller
             'page' => $page,
         ]);
 
-        $payload = Cache::remember($cacheKey, 60, function () use (
+        $payload = Cache::remember($cacheKey, 300, function () use (
             $search,
             $industry,
             $verified,
@@ -104,50 +104,72 @@ class PublicCompanyController extends Controller
 
     public function show(Request $request, string $slug): JsonResponse
     {
-        $company = Company::query()
-            ->where('slug', $slug)
-            ->first();
+        $cacheKey = PublicCatalogCache::key('company_detail', ['slug' => $slug]);
+        $cached = Cache::get($cacheKey);
 
-        if (! $company) {
-            return response()->json([
-                'message' => 'Profil perusahaan tidak ditemukan.',
-            ], 404);
+        if ($cached === null) {
+            $company = Company::query()
+                ->where('slug', $slug)
+                ->first();
+
+            if (! $company) {
+                return response()->json([
+                    'message' => 'Profil perusahaan tidak ditemukan.',
+                ], 404);
+            }
+
+            $activeJobs = JobVacancy::query()
+                ->active()
+                ->where('company_id', $company->id)
+                ->with(['company', 'category'])
+                ->orderByDesc('published_at')
+                ->orderByDesc('created_at')
+                ->get()
+                ->map(static function (JobVacancy $job): array {
+                    $data = $job->toArray();
+                    if (! $job->is_salary_visible) {
+                        $data['salary_min'] = null;
+                        $data['salary_max'] = null;
+                    }
+                    $data['is_saved'] = false;
+
+                    return $data;
+                })
+                ->values()
+                ->all();
+
+            $cached = [
+                'company' => $company->toArray(),
+                'active_jobs_count' => count($activeJobs),
+                'jobs' => $activeJobs,
+            ];
+
+            Cache::put($cacheKey, $cached, 300);
         }
 
-        $activeJobsRaw = JobVacancy::query()
-            ->active()
-            ->where('company_id', $company->id)
-            ->with(['company', 'category'])
-            ->orderByDesc('published_at')
-            ->orderByDesc('created_at')
-            ->get();
-
-        $savedIds = [];
+        $jobs = $cached['jobs'];
         $user = $request->user('sanctum');
-        if ($user && $user->role === 'pelamar' && $activeJobsRaw->isNotEmpty()) {
+        if ($user && $user->role === 'pelamar' && ! empty($jobs)) {
             $savedIds = SavedJob::query()
                 ->where('user_id', $user->id)
-                ->whereIn('job_vacancy_id', $activeJobsRaw->pluck('id')->all())
+                ->whereIn('job_vacancy_id', array_column($jobs, 'id'))
                 ->pluck('job_vacancy_id')
                 ->flip()
                 ->all();
+
+            if (! empty($savedIds)) {
+                $jobs = array_map(static function (array $item) use ($savedIds): array {
+                    $item['is_saved'] = isset($savedIds[$item['id']]);
+
+                    return $item;
+                }, $jobs);
+            }
         }
 
-        $activeJobs = $activeJobsRaw->map(function (JobVacancy $job) use ($savedIds) {
-            $data = $job->toArray();
-            if (! $job->is_salary_visible) {
-                $data['salary_min'] = null;
-                $data['salary_max'] = null;
-            }
-            $data['is_saved'] = isset($savedIds[$job->id]);
-
-            return $data;
-        });
-
         return response()->json([
-            'company' => $company,
-            'active_jobs_count' => $activeJobs->count(),
-            'jobs' => $activeJobs,
+            'company' => $cached['company'],
+            'active_jobs_count' => $cached['active_jobs_count'],
+            'jobs' => $jobs,
         ]);
     }
 }
