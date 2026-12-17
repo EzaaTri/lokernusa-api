@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
+use App\Support\PublicCatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -209,6 +210,7 @@ class CompanyJobController extends Controller
         ]);
 
         $job->load(['category', 'company']);
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Lowongan pekerjaan berhasil dibuat.',
@@ -277,6 +279,7 @@ class CompanyJobController extends Controller
 
         $job->update($updateData);
         $job->refresh()->load(['category', 'company']);
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Lowongan pekerjaan berhasil diperbarui.',
@@ -295,6 +298,7 @@ class CompanyJobController extends Controller
         }
 
         $job->delete();
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Lowongan pekerjaan berhasil dihapus.',

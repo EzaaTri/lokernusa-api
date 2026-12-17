@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobCategory;
+use App\Support\PublicCatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -46,6 +47,7 @@ class AdminCategoryController extends Controller
         ]);
 
         $category->loadCount('jobVacancies');
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Kategori pekerjaan berhasil ditambahkan.',
@@ -79,6 +81,7 @@ class AdminCategoryController extends Controller
         }
 
         $category->update($updateData);
+        PublicCatalogCache::bump();
         $category->refresh()->loadCount('jobVacancies');
 
         return response()->json([
@@ -97,6 +100,7 @@ class AdminCategoryController extends Controller
         }
 
         $category->delete();
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Kategori pekerjaan berhasil dihapus.',

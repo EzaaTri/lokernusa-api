@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\JobVacancy;
+use App\Support\PublicCatalogCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +71,7 @@ class AdminJobController extends Controller
         }
 
         $job->update($updateData);
+        PublicCatalogCache::bump();
         $job->refresh()->load(['company:id,user_id,name,is_verified', 'category:id,name'])->loadCount('applications');
 
         $statusLabels = [
@@ -96,6 +98,7 @@ class AdminJobController extends Controller
     public function destroy(JobVacancy $job): JsonResponse
     {
         $job->delete();
+        PublicCatalogCache::bump();
 
         return response()->json([
             'message' => 'Lowongan pekerjaan berhasil dihapus oleh admin.',

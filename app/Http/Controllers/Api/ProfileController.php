@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\PublicCatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -252,6 +253,10 @@ class ProfileController extends Controller
                     '/admin/dasbor?tab=companies'
                 );
             }
+        }
+
+        if ($user->role === 'perusahaan') {
+            PublicCatalogCache::bump();
         }
 
         return response()->json([

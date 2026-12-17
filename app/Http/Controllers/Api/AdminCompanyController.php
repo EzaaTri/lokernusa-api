@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\CompanyVerificationMail;
 use App\Models\AppNotification;
 use App\Models\Company;
+use App\Support\PublicCatalogCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,7 @@ class AdminCompanyController extends Controller
         }
 
         $company->update(['is_verified' => $nextState]);
+        PublicCatalogCache::bump();
         $company->refresh()->load('user:id,name,email,is_active')->loadCount('jobVacancies');
 
         AppNotification::notifyUser(
