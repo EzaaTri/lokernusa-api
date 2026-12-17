@@ -39,6 +39,10 @@ class AuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $role = (string) $request->input('role', '');
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $existingUser = $normalizedEmail !== ''
+            ? User::where('email', $normalizedEmail)->first()
+            : null;
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -47,7 +51,11 @@ class AuthController extends Controller
                 'string',
                 'email',
                 'max:255',
-                'unique:users,email',
+                function (string $attribute, mixed $value, \Closure $fail) use ($existingUser) {
+                    if ($existingUser && $existingUser->email_verified_at !== null) {
+                        $fail('Email sudah terdaftar.');
+                    }
+                },
                 function (string $attribute, mixed $value, \Closure $fail) use ($role) {
                     $email = strtolower(trim((string) $value));
                     $parts = explode('@', $email);
@@ -99,24 +107,51 @@ class AuthController extends Controller
         ]);
 
         try {
-            $user = DB::transaction(function () use ($validated) {
-                $user = User::create([
-                    'name' => trim($validated['name']),
-                    'email' => strtolower(trim($validated['email'])),
-                    'password' => $validated['password'],
-                    'role' => $validated['role'],
-                    'is_active' => true,
-                    'phone' => isset($validated['phone']) && trim((string) $validated['phone']) !== '' ? trim((string) $validated['phone']) : null,
-                    'city' => isset($validated['city']) && trim((string) $validated['city']) !== '' ? trim((string) $validated['city']) : null,
-                ]);
+            $user = DB::transaction(function () use ($validated, $existingUser) {
+                $phone = isset($validated['phone']) && trim((string) $validated['phone']) !== '' ? trim((string) $validated['phone']) : null;
+                $city = isset($validated['city']) && trim((string) $validated['city']) !== '' ? trim((string) $validated['city']) : null;
+
+                if ($existingUser && $existingUser->email_verified_at === null) {
+                    $existingUser->update([
+                        'name' => trim($validated['name']),
+                        'password' => $validated['password'],
+                        'role' => $validated['role'],
+                        'is_active' => true,
+                        'phone' => $phone,
+                        'city' => $city,
+                    ]);
+
+                    if ($validated['role'] === 'pelamar' && $existingUser->company) {
+                        $existingUser->company->delete();
+                    }
+
+                    $user = $existingUser->refresh();
+                } else {
+                    $user = User::create([
+                        'name' => trim($validated['name']),
+                        'email' => strtolower(trim($validated['email'])),
+                        'password' => $validated['password'],
+                        'role' => $validated['role'],
+                        'is_active' => true,
+                        'phone' => $phone,
+                        'city' => $city,
+                    ]);
+                }
 
                 $companyName = trim((string) ($validated['company_name'] ?? ''));
                 if ($validated['role'] === 'perusahaan' && $companyName !== '') {
-                    $user->company()->create([
-                        'name' => $companyName,
-                        'slug' => $this->generateUniqueCompanySlug($companyName),
-                        'location' => $user->city,
-                    ]);
+                    if ($user->company) {
+                        $user->company->update([
+                            'name' => $companyName,
+                            'location' => $user->city,
+                        ]);
+                    } else {
+                        $user->company()->create([
+                            'name' => $companyName,
+                            'slug' => $this->generateUniqueCompanySlug($companyName),
+                            'location' => $user->city,
+                        ]);
+                    }
                 }
 
                 $this->issueAndSendOtp($user);

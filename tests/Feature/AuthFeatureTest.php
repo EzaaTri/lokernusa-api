@@ -157,4 +157,50 @@ class AuthFeatureTest extends TestCase
             ->assertStatus(200)
             ->assertJsonStructure(['token', 'user']);
     }
+
+    public function test_unverified_user_can_reregister_and_verified_user_is_rejected(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Pelamar Awal',
+            'email' => 'ulang.pelamar@gmail.com',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+            'role' => 'pelamar',
+        ])->assertStatus(201);
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Pelamar Diperbarui',
+            'email' => 'ulang.pelamar@gmail.com',
+            'password' => 'Password456',
+            'password_confirmation' => 'Password456',
+            'role' => 'pelamar',
+        ])->assertStatus(201);
+
+        $this->assertSame(1, User::where('email', 'ulang.pelamar@gmail.com')->count());
+        $this->assertSame('Pelamar Diperbarui', User::where('email', 'ulang.pelamar@gmail.com')->value('name'));
+
+        $latestOtp = '';
+        Mail::assertQueued(EmailOtpMail::class, function (EmailOtpMail $mail) use (&$latestOtp) {
+            $latestOtp = $mail->otpCode;
+
+            return $mail->hasTo('ulang.pelamar@gmail.com');
+        });
+
+        $this->postJson('/api/auth/verify-otp', [
+            'email' => 'ulang.pelamar@gmail.com',
+            'otp' => $latestOtp,
+        ])->assertStatus(200);
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Pelamar Lagi',
+            'email' => 'ulang.pelamar@gmail.com',
+            'password' => 'Password789',
+            'password_confirmation' => 'Password789',
+            'role' => 'pelamar',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
+    }
 }
