@@ -23,7 +23,8 @@ Backend REST API untuk portal lowongan pekerjaan Indonesia **LokerNusa**, dibang
   - Verifikasi perusahaan beserta tinjauan dokumen legalitas privat, moderasi lowongan, pengelolaan kategori, pengelolaan akun pengguna, pembuatan akun admin baru oleh Super Admin, serta penghapusan akun dengan email pemberitahuan.
 - **Email Antrean dan Notifikasi Realtime**
   - Seluruh email transaksional (OTP pendaftaran, OTP reset kata sandi, undangan wawancara, hasil lamaran diterima atau ditolak, status verifikasi perusahaan, dan penghapusan akun) menggunakan templat HTML responsif dan dikirim secara asinkron lewat Laravel Queue.
-  - Notifikasi dalam aplikasi dikirim secara realtime melalui WebSocket Laravel Reverb.
+  - Mendukung pengiriman email via SMTP (`MAIL_MAILER=smtp`) untuk pengembangan lokal serta transport khusus Brevo HTTPS API (`MAIL_MAILER=brevo` dan `BREVO_API_KEY`) melalui port 443 untuk lingkungan hosting yang memblokir port SMTP.
+  - Notifikasi dalam aplikasi dikirim secara realtime melalui WebSocket Laravel Reverb (lokal) atau Pusher Channels (produksi).
 
 ## Teknologi
 
@@ -45,7 +46,7 @@ Backend REST API untuk portal lowongan pekerjaan Indonesia **LokerNusa**, dibang
    cp .env.example .env
    php artisan key:generate
    ```
-3. Sesuaikan pengaturan di `.env` untuk basis data MySQL, SMTP email, antrean (`QUEUE_CONNECTION=database`), dan Laravel Reverb.
+3. Sesuaikan pengaturan di `.env` untuk basis data MySQL, konfigurasi email (`MAIL_MAILER=smtp` untuk lokal atau `MAIL_MAILER=brevo` + `BREVO_API_KEY` untuk produksi), antrean (`QUEUE_CONNECTION=database`), serta siaran realtime (`reverb` untuk lokal atau `pusher` untuk produksi).
 4. Jalankan migrasi, seeder data contoh, dan tautan penyimpanan:
    ```bash
    php artisan migrate --seed
