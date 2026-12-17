@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\BrevoTransport;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,5 +25,11 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        Mail::extend('brevo', static function (array $config = []): BrevoTransport {
+            return new BrevoTransport(
+                (string) ($config['key'] ?? config('services.brevo.key', ''))
+            );
+        });
     }
 }
